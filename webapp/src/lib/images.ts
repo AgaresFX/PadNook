@@ -71,7 +71,7 @@ export async function uploadBlob(blob: Blob): Promise<string> {
 
 // ---- Online search ------------------------------------------------------------------------
 
-export type SearchKind = 'icons' | 'photos';
+export type SearchKind = 'icons' | 'photos' | 'gifs';
 export interface SearchHit {
   thumb: string;
   url: string;
@@ -87,7 +87,7 @@ export async function searchImages(q: string, kind: SearchKind): Promise<SearchH
 }
 
 /** Renders an SVG to a square-bounded PNG (keeps transparency). */
-async function rasterizeSvg(svg: Blob, maxSize: number): Promise<Blob> {
+export async function rasterizeSvg(svg: Blob, maxSize: number): Promise<Blob> {
   const img = await loadImage(svg);
   const w = img.naturalWidth || maxSize;
   const h = img.naturalHeight || maxSize;

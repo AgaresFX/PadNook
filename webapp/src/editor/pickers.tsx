@@ -145,6 +145,9 @@ function ImageSearchDialog({
           <button type="button" className={kind === 'photos' ? 'on' : ''} onClick={() => switchKind('photos')}>
             {tr('Foto')}
           </button>
+          <button type="button" className={kind === 'gifs' ? 'on' : ''} onClick={() => switchKind('gifs')}>
+            {tr('GIF animate')}
+          </button>
         </div>
         <form
           className="search-row"
@@ -193,7 +196,9 @@ function ImageSearchDialog({
                     : tr('Nessun risultato: prova con altre parole.')
                   : kind === 'icons'
                     ? tr("{0} risultati da Iconify. Tocca un'immagine per usarla.", hits.length)
-                    : tr('{0} foto libere da Wikimedia Commons e Openverse. Tocca una foto per usarla.', hits.length)}
+                    : kind === 'gifs'
+                      ? tr('{0} GIF libere da Wikimedia Commons (i nomi sono spesso in inglese). Tocca una GIF per usarla.', hits.length)
+                      : tr('{0} foto libere da Wikimedia Commons e Openverse. Tocca una foto per usarla.', hits.length)}
             </p>
           </>
         ) : (

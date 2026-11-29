@@ -47,14 +47,34 @@ export interface IconStyle {
   value: string;
   color?: string;
   scale?: number;
+  /** Image made with the icon editor: its design, to edit it again. */
+  design?: IconDesign;
+}
+
+/** Icon editor design (rendered to a PNG image). Positions and sizes are fractions of the icon. */
+export interface IconDesign {
+  shape: 'rounded' | 'square' | 'circle' | 'none';
+  bg: string;
+  bg2: string;
+  gradient: boolean;
+  border: number;
+  borderColor: string;
+  glyph: { kind: 'lucide' | 'emoji' | 'text'; value: string; color: string; size: number; dx: number; dy: number; rotate: number };
+  caption: string;
+  captionColor: string;
+  shadow: boolean;
 }
 
 export interface KeyStyle {
   label: LabelStyle;
   icon: IconStyle;
-  bg: { color: string; imageId?: string | null };
+  bg: { color: string; imageId?: string | null; /** Runtime only: image from a live source (song cover). */ url?: string };
   cornerRadius?: number | null;
+  /** Animation when the key is pressed. Default 'scale'. */
+  pressAnim?: PressAnim;
 }
+
+export type PressAnim = 'scale' | 'bounce' | 'ripple' | 'glow' | 'pulse' | 'none';
 
 export interface Cell {
   r: number;
@@ -142,7 +162,8 @@ export interface SystemAction {
   target?: 'file' | 'clipboard' | 'both';
   folder?: string;
 }
-export type WindowCommand = 'maximize' | 'minimize' | 'restore' | 'toggleMax' | 'close' | 'focus' | 'topmost' | 'nextMonitor' | 'snap';
+export type WindowCommand =
+  'maximize' | 'minimize' | 'restore' | 'toggleMax' | 'close' | 'focus' | 'topmost' | 'nextMonitor' | 'snap' | 'move';
 export interface WindowAction {
   type: 'window';
   command: WindowCommand;
@@ -151,6 +172,12 @@ export interface WindowAction {
   /** focus: program to open if the app is not running. */
   launch?: string;
   region?: string;
+  /** move: monitor (1-based, 0 = the current one), position in its work area, size (empty = keep). */
+  monitor?: number;
+  x?: number;
+  y?: number;
+  w?: number | null;
+  h?: number | null;
 }
 export interface CounterAction {
   type: 'counter';
@@ -412,7 +439,45 @@ export type Action =
   | TwitchAction
   | StreamlabsAction
   | LightroomAction
-  | PluginAction;
+  | PluginAction
+  | VariableAction
+  | IfAction;
+
+/** Sets a named variable (shared by all devices, saved on the PC). */
+export interface VariableAction {
+  type: 'variable';
+  name: string;
+  op: 'set' | 'add' | 'sub' | 'toggle' | 'reset';
+  value?: string;
+}
+
+/** What a condition looks at: var:NAME, counter:NAME, toggle:KEYID, mic, vol, appvol:NAME, app.fg, app.open:NAME, time, weekday, or a live source. */
+export interface Condition {
+  subject: string;
+  op: 'on' | 'off' | 'eq' | 'ne' | 'gt' | 'lt' | 'contains' | 'between' | 'in';
+  value?: string;
+  value2?: string;
+}
+
+/** Runs `then` or `else` depending on the conditions. */
+export interface IfAction {
+  type: 'if';
+  conditions: Condition[];
+  match?: 'all' | 'any';
+  then: Action | null;
+  else: Action | null;
+}
+
+/** An action the PC runs by itself (settings.automations). */
+export interface Automation {
+  id: string;
+  name: string;
+  enabled: boolean;
+  trigger: { kind: 'condition' | 'time' | 'startup'; condition?: Condition; time?: string; days?: number[] };
+  conditions?: Condition[];
+  match?: 'all' | 'any';
+  action: Action | null;
+}
 
 /** Value of a live source, as sent by the server. */
 export interface LiveValue {
@@ -451,6 +516,8 @@ export interface LiveConfig {
   place?: string;
   /** Use the icon sent by the source (weather, plugins) instead of the key icon. */
   sourceIcon?: boolean;
+  /** Use the image sent by the source (song cover) as the key background. */
+  sourceImage?: boolean;
   /** source http:KEYID */
   http?: LiveHttpConfig;
   rules: LiveRule[];
@@ -463,6 +530,14 @@ export interface ToggleConfig {
   /** true = turning OFF runs onAction too (offAction is ignored). */
   sameAction: boolean;
   onStyle: { labelText?: string; icon?: IconStyle; bgColor?: string };
+  /** Radio group name: turning one key ON turns OFF the others of the same group (in the profile). */
+  group?: string;
+  /** Radio group: pressing the key that is ON turns it OFF (default: it stays ON). */
+  groupAllowOff?: boolean;
+  /** Toggle keys that follow this one (same ON/OFF state). */
+  links?: string[];
+  /** Linked keys also run their own action when they change. */
+  linksRun?: boolean;
 }
 
 /** Slider keys: drag to set a level on the PC. Vertical when the key is taller than wide. */
@@ -484,12 +559,30 @@ export interface SliderConfig {
   color?: string;
 }
 
+/** One bar of a mixer key: same targets as an audio slider. */
+export interface MixerChannel {
+  target: 'vol' | 'mic' | 'app';
+  app?: string;
+  device?: string;
+  deviceName?: string;
+  /** Short name under the bar; empty = derived from the target. */
+  label?: string;
+  color?: string;
+}
+
+/** Mixer keys: several audio bars side by side in one key (e.g. three apps). */
+export interface MixerConfig {
+  channels: MixerChannel[];
+  /** A tap on a bar (without dragging) toggles its mute. Default true. */
+  tapMute?: boolean;
+}
+
 export interface Key {
   id: string;
   span: { w: number; h: number };
   pos: { portrait?: Cell; landscape?: Cell };
   style: KeyStyle;
-  kind: 'action' | 'toggle' | 'folder' | 'dynamic' | 'slider';
+  kind: 'action' | 'toggle' | 'folder' | 'dynamic' | 'slider' | 'mixer';
   onPress: Action | null;
   onLongPress: Action | null;
   longPressMs?: number;
@@ -500,6 +593,7 @@ export interface Key {
   toggle?: ToggleConfig;
   live?: LiveConfig;
   slider?: SliderConfig;
+  mixer?: MixerConfig;
 }
 
 export interface Page {
@@ -561,6 +655,10 @@ export interface PcInfo {
   audioApps?: { name: string; volume: number | null; muted: boolean; icon: string | null }[];
   apps: string[];
   screenshotFolder: string;
+  /** PadNook version on the PC. */
+  version?: string;
+  /** Windows build, e.g. 10.0.26100.0. */
+  windows?: string;
   obs: {
     enabled: boolean;
     port: number;

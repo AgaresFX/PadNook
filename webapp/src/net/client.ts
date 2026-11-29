@@ -124,6 +124,8 @@ function saveCache() {
   }, 800);
 }
 
+let resyncing = false;
+
 function handleMessage(m: ServerMsg) {
   if (m.rid && pending.has(m.rid)) {
     const p = pending.get(m.rid)!;
@@ -135,6 +137,16 @@ function handleMessage(m: ServerMsg) {
   }
   const st = useDeck.getState();
   switch (m.t) {
+    case 'pong':
+      // The server's config is newer than ours: an update got lost on the way, fetch everything again.
+      if (st.auth === 'ok' && typeof m.rev === 'number' && m.rev > st.rev && !resyncing) {
+        resyncing = true;
+        window.setTimeout(() => (resyncing = false), 3000);
+        flushNow();
+        onOpen();
+      }
+      break;
+
     case 'paired':
       storage.set(TOKEN_KEY, m.token);
       pendingPair = null;
@@ -177,6 +189,7 @@ function handleMessage(m: ServerMsg) {
         applyLocalProfile(pendingProfile);
         scheduleFlush();
       }
+      clearHistory();
       saveCache();
       applyAutoProfile();
       break;
@@ -224,6 +237,8 @@ function handleMessage(m: ServerMsg) {
 
     case 'profile.changed': {
       const p: Profile = m.profile;
+      // Changed from another device: undoing would overwrite that change.
+      clearHistory();
       const exists = st.profiles.some((x) => x.id === p.id);
       useDeck.setState({
         rev: m.rev,
@@ -451,15 +466,15 @@ export function pressKey(key: Key, pageId: string, gesture: 'press' | 'long' | '
 }
 
 /** Slider keys: sets the level (0..100) on the PC. */
-export function sendSlider(key: Key, pageId: string, value: number): boolean {
+export function sendSlider(key: Key, pageId: string, value: number, channel?: number): boolean {
   const st = useDeck.getState();
-  return socket.send({ t: 'slider', profileId: st.profileId, pageId, keyId: key.id, value: Math.round(value * 10) / 10 });
+  return socket.send({ t: 'slider', profileId: st.profileId, pageId, keyId: key.id, channel, value: Math.round(value * 10) / 10 });
 }
 
 /** Slider keys: a tap toggles mute (audio targets). */
-export function tapSlider(key: Key, pageId: string): boolean {
+export function tapSlider(key: Key, pageId: string, channel?: number): boolean {
   const st = useDeck.getState();
-  return socket.send({ t: 'slider.tap', profileId: st.profileId, pageId, keyId: key.id });
+  return socket.send({ t: 'slider.tap', profileId: st.profileId, pageId, keyId: key.id, channel });
 }
 
 export function uploadAuth() {
@@ -515,7 +530,7 @@ export function revokeDevice(deviceId: string) {
 }
 
 export function setToggleState(keyId: string, on: boolean) {
-  socket.send({ t: 'edit.toggle.set', keyId, on });
+  socket.send({ t: 'edit.toggle.set', keyId, on, profileId: useDeck.getState().profileId });
 }
 
 export function updateDevice(deviceId: string, patch: { name?: string; defaultProfileId?: string | null }) {
@@ -543,12 +558,64 @@ function flushNow() {
   else showToast(tr('Non connesso: la modifica verrà inviata alla riconnessione'), 'error');
 }
 
+// ---- Undo / redo (editor) ----------------------------------------------------------------
+// Snapshots of the whole profile before each change. Changes less than HISTORY_MERGE_MS apart
+// (typing, dragging a slider) count as one step.
+const HISTORY_MAX = 80;
+const HISTORY_MERGE_MS = 700;
+const past: Profile[] = [];
+const future: Profile[] = [];
+let lastChangeAt = 0;
+
+function publishHistory() {
+  useDeck.setState({ undoCount: past.length, redoCount: future.length });
+}
+
+export function clearHistory() {
+  past.length = 0;
+  future.length = 0;
+  publishHistory();
+}
+
+function restore(p: Profile) {
+  applyLocalProfile(p);
+  pendingProfile = p;
+  // The selected key may not exist in the restored version.
+  const st = useDeck.getState();
+  if (st.selectedKeyId && !p.pages.some((pg) => pg.keys.some((k) => k.id === st.selectedKeyId))) useDeck.setState({ selectedKeyId: null });
+  lastChangeAt = 0;
+  publishHistory();
+  scheduleFlush();
+  saveCache();
+}
+
+function stepHistory(from: Profile[], to: Profile[]) {
+  const cur = currentProfile(useDeck.getState());
+  // History belongs to one profile: drop steps of another one (e.g. after switching profile).
+  while (from.length && from[from.length - 1].id !== cur?.id) from.pop();
+  const prev = from.pop();
+  if (!prev || !cur) return publishHistory();
+  to.push(cur);
+  restore(prev);
+}
+
+export const undo = () => stepHistory(past, future);
+export const redo = () => stepHistory(future, past);
+
 /** Applies a change to the current profile locally and syncs it to the server. */
 export function updateProfile(mutate: (p: Profile) => void) {
   const p = currentProfile(useDeck.getState());
   if (!p) return;
   const next: Profile = structuredClone(p);
   mutate(next);
+  const now = Date.now();
+  if (now - lastChangeAt > HISTORY_MERGE_MS || past[past.length - 1]?.id !== p.id) {
+    past.push(p);
+    if (past.length > HISTORY_MAX) past.shift();
+  }
+  lastChangeAt = now;
+  future.length = 0;
+  publishHistory();
   applyLocalProfile(next);
   pendingProfile = next;
   scheduleFlush();

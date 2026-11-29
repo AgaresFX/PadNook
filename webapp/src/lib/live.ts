@@ -66,6 +66,15 @@ export function ticks(cfg: LiveConfig | undefined, live: LiveMap): boolean {
 }
 
 /** Replaces {text} {value} {sub} and any other field sent by the source. */
+/** {var:NAME}, {counter:NAME}, {timer:NAME} in any key's text: the current value of that source. */
+export function fillRefs(text: string, live: Record<string, LiveValue | undefined>): string {
+  if (!text.includes(':')) return text;
+  return text.replace(/\{(var|counter|timer):([^}]+)\}/g, (_m, kind: string, name: string) => {
+    const v = live[`${kind}:${name.trim()}`];
+    return v?.text != null ? String(v.text) : '—';
+  });
+}
+
 export function fillTemplate(template: string, v: LiveValue): string {
   return template.replace(/\{([a-zA-Z]+)\}/g, (m, k: string) => {
     const x = v[k];
@@ -112,7 +121,11 @@ export function liveStyle(key: Key, v: LiveValue): KeyStyle {
     ...key.style,
     label: { ...key.style.label, text: fillTemplate(text, v), color: st?.labelColor ?? key.style.label.color },
     icon,
-    bg: { ...key.style.bg, color: st?.bgColor ?? key.style.bg.color },
+    bg: {
+      ...key.style.bg,
+      color: st?.bgColor ?? key.style.bg.color,
+      ...(cfg.sourceImage && typeof v.image === 'string' ? { url: v.image } : {}),
+    },
   };
 }
 

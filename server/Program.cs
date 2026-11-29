@@ -89,14 +89,20 @@ internal static class Program
         using var httpPoller = new HttpPoller(config, live, http);
         Platform.SoundBoard.Init(config);
         using var plugins = new PluginHost(paths, live);
-        var executor = new ActionExecutor(ActionCatalog.CreateBuiltins(live.State, obs, plugins, http, httpPoller, twitch, templating, slobs, streamlabs, lightroom, discord));
         using var toggles = new ToggleStore(paths);
+        var conditions = new Conditions(live, toggles);
+        var executor = new ActionExecutor(ActionCatalog.CreateBuiltins(live.State, obs, plugins, http, httpPoller, twitch, templating, slobs, streamlabs, lightroom, discord, conditions));
+        using var automations = new AutomationEngine(config, conditions, executor, live.State);
         var hub = hubRef = new WsHub(config, security, pairing, executor, toggles);
+        hub.AttachAutomations(automations);
         hub.AttachServices(live, obs, plugins, secrets, httpPoller, twitch, slobs, streamlabs, lightroom, discord);
         var eventRules = new EventRules(executor, hub.FlashAsync);
         twitch.EventSub.Event += ev => eventRules.Handle(ev, twitch.Rules);
         streamlabs.Event += ev => eventRules.Handle(ev, streamlabs.Rules);
+        using var media = new MediaWatcher(live);
         live.Start();
+        _ = media.StartAsync();
+        automations.Start();
         obs.Start();
         httpPoller.Start();
         twitch.Start();
@@ -122,7 +128,7 @@ internal static class Program
         if (config.IsFirstRun && !devMode) AutoStart.SetEnabled(true);
         if (!devMode) FirewallSetup.Ensure(config, port);
 
-        var server = new WebServer(hub, security, new ImageStore(paths), port);
+        var server = new WebServer(hub, security, new ImageStore(paths), port, media);
         string? startError = null;
         try
         {

@@ -90,7 +90,6 @@ class DeckSocket {
         return;
       }
       this.lastPong = Date.now();
-      if (msg.t === 'pong') return;
       this.listeners.forEach((l) => l(msg));
     };
     ws.onclose = () => {

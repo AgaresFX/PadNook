@@ -99,7 +99,11 @@ public sealed class SliderControl
                 CoreAudio.SetMicVolume(level);
                 return CoreAudio.GetMicState() is { } mic ? LiveService.VolumeValue(mic) : LiveService.V($"{value}%", value);
             case "app":
-                return LiveService.VolumeValue(CoreAudio.ChangeApp(J.Str(cfg["app"]) ?? "", set: level));
+            {
+                // App closed or silent: remember the level, it's applied as soon as the app opens its audio.
+                var app = J.Str(cfg["app"]) ?? "";
+                return CoreAudio.TryChangeApp(app, set: level) is { } st ? LiveService.VolumeValue(st) : _live.AppVolumes.SetPending(app, level);
+            }
             case "brightness":
                 return LiveService.BrightnessValue(SystemControl.ChangeBrightness(null, value));
             default:
@@ -137,7 +141,12 @@ public sealed class SliderControl
                     if (CoreAudio.GetMicState() is { } mic) _live.Publish(source, LiveService.VolumeValue(mic));
                     return true;
                 case "app":
-                    _live.Publish(source, LiveService.VolumeValue(CoreAudio.ChangeApp(J.Str(cfg["app"]) ?? "", toggleMute: true)));
+                {
+                    var app = J.Str(cfg["app"]) ?? "";
+                    _live.Publish(source, CoreAudio.TryChangeApp(app, toggleMute: true) is { } st
+                        ? LiveService.VolumeValue(st)
+                        : _live.AppVolumes.SetPending(app, toggleMute: true));
+                }
                     return true;
                 case "lightroom":
                     // Tap on a Lightroom slider: back to the default value.

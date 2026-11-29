@@ -63,7 +63,10 @@ public sealed class WindowAction : IActionHandler
 
     public Task ExecuteAsync(JsonObject action, ActionContext ctx)
     {
-        WindowControl.Execute(J.Str(action["command"]) ?? "", J.Str(action["app"]), J.Str(action["launch"]), J.Str(action["region"]));
+        var place = J.Str(action["command"]) == "move"
+            ? new WindowControl.Placement(J.Int(action["monitor"]) ?? 0, J.Int(action["x"]) ?? 0, J.Int(action["y"]) ?? 0, J.Int(action["w"]), J.Int(action["h"]))
+            : null;
+        WindowControl.Execute(J.Str(action["command"]) ?? "", J.Str(action["app"]), J.Str(action["launch"]), J.Str(action["region"]), place);
         return Task.CompletedTask;
     }
 }

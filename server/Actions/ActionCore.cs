@@ -25,7 +25,8 @@ public static class ActionCatalog
 {
     public static IEnumerable<IActionHandler> CreateBuiltins(Live.LiveStateStore state, Live.ObsClient obs, Plugins.PluginHost plugins,
         Live.HttpEngine http, Live.HttpPoller poller, Live.TwitchService twitch, Core.Templating templating,
-        Live.SlobsClient slobs, Live.StreamlabsSocket streamlabs, Live.LightroomClient lightroom, Live.DiscordClient discord) =>
+        Live.SlobsClient slobs, Live.StreamlabsSocket streamlabs, Live.LightroomClient lightroom, Live.DiscordClient discord,
+        Live.Conditions conditions) =>
     [
         new HotkeyAction(),
         new LaunchAction(),
@@ -46,6 +47,8 @@ public static class ActionCatalog
         new HttpAction(http, poller),
         new TwitchAction(twitch, templating),
         new PluginAction(plugins),
+        new VariableAction(state),
+        new IfAction(conditions),
     ];
 }
 

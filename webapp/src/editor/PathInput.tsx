@@ -2,6 +2,7 @@ import { tr } from '../i18n';
 import { useState, type DragEvent } from 'react';
 import { browse, droppedPaths, isDesktop, type BrowseKind } from '../lib/desktop';
 import { Icon } from '../ui/Icon';
+import { ProcessPicker } from './ProcessPicker';
 
 /**
  * Text field for a path on the PC. In the desktop editor it gets a «Sfoglia…» button (Windows dialog) and
@@ -22,6 +23,7 @@ export function PathInput({
   alsoFolder?: boolean;
 }) {
   const [over, setOver] = useState(false);
+  const [picking, setPicking] = useState(false);
   if (!isDesktop) {
     return <input className="input mono" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />;
   }
@@ -64,6 +66,21 @@ export function PathInput({
       >
         {tr('Sfoglia…')}
       </button>
+      {kind === 'program' && (
+        <button type="button" className="btn" title={tr('Scegli tra i programmi aperti sul PC')} onClick={() => setPicking(true)}>
+          <Icon name="app-window" />
+        </button>
+      )}
+      {picking && (
+        <ProcessPicker
+          onClose={() => setPicking(false)}
+          onPick={(p) => {
+            // Store apps live in WindowsApps, which can't be launched by path: their alias (notepad.exe) works.
+            if (p.path) onChange(/\\WindowsApps\\/i.test(p.path) ? `${p.name}.exe` : p.path);
+            setPicking(false);
+          }}
+        />
+      )}
       {alsoFolder && (
         <button
           type="button"

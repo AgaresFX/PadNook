@@ -72,6 +72,19 @@ const press = (k: Key, a: Action, long?: Action) => {
 
 export const PRESETS: Preset[] = [
   {
+    id: 'media',
+    label: tr('In riproduzione'),
+    icon: 'music',
+    apply: (k) => {
+      base(k, { source: 'media', sourceImage: true, rules: [rule('false', { labelText: '⏸ {text}\n{sub}' })] }, '{text}\n{sub}', {
+        size: 12,
+        position: 'bottom',
+        bold: true,
+      });
+      press(k, { type: 'media', command: 'playPause' }, { type: 'media', command: 'next' });
+    },
+  },
+  {
     id: 'clock',
     label: tr('Orologio'),
     icon: 'clock',
@@ -557,6 +570,8 @@ type SourceKind =
   | 'discord.outvol'
   | 'discord.channel'
   | 'discord.conn'
+  | 'media'
+  | 'var'
   | 'plugin';
 
 function kindOf(source: string): SourceKind {
@@ -571,6 +586,7 @@ const SOURCE_GROUPS: [string, [SourceKind, string][]][] = [
       ['clock', tr('Orologio / data')],
       ['timer', tr('Timer / cronometro')],
       ['counter', tr('Contatore')],
+      ['var', tr('Variabile')],
     ],
   ],
   [
@@ -584,6 +600,7 @@ const SOURCE_GROUPS: [string, [SourceKind, string][]][] = [
   [
     'Audio',
     [
+      ['media', tr('In riproduzione (titolo, artista, copertina)')],
       ['vol', tr('Volume generale')],
       ['mic', tr('Microfono (muto / attivo)')],
       ['appvol', tr("Volume di un'app")],
@@ -704,6 +721,8 @@ function defaultSource(kind: SourceKind): string {
       return 'weather:';
     case 'counter':
       return 'counter:Contatore';
+    case 'var':
+      return 'var:';
     case 'obs.mute':
       return 'obs.mute:Mic/Aux';
     case 'slobs.mute':
@@ -847,6 +866,31 @@ function SourceParams({ live, kind, editLive }: { live: LiveConfig; kind: Source
       );
     case 'appvol':
       return <AppField label={tr('App (nome del processo)')} value={arg} source="sessions" onChange={setArg} />;
+    case 'var':
+      return (
+        <>
+          <label className="field">
+            <span>{tr('Nome della variabile')}</span>
+            <input className="input mono" value={arg} onChange={(e) => setArg(e.target.value)} />
+          </label>
+          <p className="muted small hint">{tr('Si cambia con l’azione «Variabile»; le variabili sono nella scheda Automazioni.')}</p>
+        </>
+      );
+    case 'media':
+      return (
+        <>
+          <Toggle
+            label={tr('Copertina come sfondo del tasto')}
+            checked={!!live.sourceImage}
+            onChange={(v) => editLive((l) => (v ? (l.sourceImage = true) : delete l.sourceImage))}
+          />
+          <p className="muted small hint">
+            {tr(
+              'Funziona con qualsiasi lettore che compare nei controlli multimediali di Windows (Spotify, YouTube nel browser, VLC…). {text} = titolo, {sub} = artista.',
+            )}
+          </p>
+        </>
+      );
     case 'counter':
       return (
         <>

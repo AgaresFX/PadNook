@@ -46,7 +46,13 @@ const ORIENTATIONS: [NonNullable<SliderConfig['orientation']>, string][] = [
 ];
 
 /** Output (volume) or input (microphone) device: the Windows default, or a specific one. */
-function DeviceField({ cfg, set }: { cfg: SliderConfig; set: (patch: Partial<SliderConfig>) => void }) {
+export function DeviceField({
+  cfg,
+  set,
+}: {
+  cfg: { target: string; device?: string; deviceName?: string };
+  set: (patch: { device?: string; deviceName?: string }) => void;
+}) {
   const info = usePcInfo();
   const mic = cfg.target === 'mic';
   const devices = (mic ? info?.inputs : info?.outputs) ?? [];
@@ -103,14 +109,7 @@ export function SliderSections({ k, cfg, edit }: { k: Key; cfg: SliderConfig; ed
       <Section title={tr('Cosa regola')}>
         <Segmented value={cfg.target} options={TARGETS} onChange={(target) => set({ target })} />
         {(cfg.target === 'vol' || cfg.target === 'mic') && <DeviceField cfg={cfg} set={set} />}
-        {cfg.target === 'app' && (
-          <AppField
-            label={tr('App (deve stare riproducendo audio)')}
-            value={cfg.app ?? ''}
-            source="sessions"
-            onChange={(app) => set({ app })}
-          />
-        )}
+        {cfg.target === 'app' && <AppField label="App" value={cfg.app ?? ''} source="sessions" onChange={(app) => set({ app })} />}
         {cfg.target === 'lightroom' && (
           <>
             <LrParamField value={cfg.param} onChange={(param) => set({ param })} />

@@ -57,18 +57,7 @@ internal static class WindowControl
     public static ForegroundApp? GetForeground(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero) return null;
-        var pid = PidOf(hwnd);
-        var name = ProcessName(pid);
-        // UWP apps live inside ApplicationFrameHost: the real process owns a child window.
-        if (name == "applicationframehost")
-        {
-            EnumChildWindows(hwnd, (child, _) =>
-            {
-                var cp = PidOf(child);
-                if (cp != pid) { name = ProcessName(cp); return false; }
-                return true;
-            }, IntPtr.Zero);
-        }
+        var name = ProcessName(RealPid(hwnd));
         return name.Length == 0 ? null : new ForegroundApp(name, TitleOf(hwnd));
     }
 
@@ -78,12 +67,42 @@ internal static class WindowControl
         var set = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         EnumWindows((h, _) =>
         {
-            if (IsAppWindow(h)) { var n = ProcessName(PidOf(h)); if (n.Length > 0) set.Add(n); }
+            if (IsAppWindow(h)) { var n = ProcessName(RealPid(h)); if (n.Length > 0) set.Add(n); }
             return true;
         }, IntPtr.Zero);
         set.Remove("applicationframehost");
         set.Remove("textinputhost");
         return set.ToList();
+    }
+
+    /// <summary>
+    /// Process that really owns a window. UWP / Store apps (Calculator, Settings, Photos…) live inside
+    /// ApplicationFrameHost: their real process owns a child window.
+    /// </summary>
+    internal static uint RealPid(IntPtr hwnd)
+    {
+        var pid = PidOf(hwnd);
+        if (ProcessName(pid) != "applicationframehost") return pid;
+        var real = pid;
+        EnumChildWindows(hwnd, (child, _) =>
+        {
+            var cp = PidOf(child);
+            if (cp != pid) { real = cp; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return real;
+    }
+
+    /// <summary>Visible app windows (taskbar-like): handle, real owner pid, title.</summary>
+    internal static List<(IntPtr Hwnd, uint Pid, string Title)> AppWindows()
+    {
+        var list = new List<(IntPtr, uint, string)>();
+        EnumWindows((h, _) =>
+        {
+            if (IsAppWindow(h)) list.Add((h, RealPid(h), TitleOf(h)));
+            return true;
+        }, IntPtr.Zero);
+        return list;
     }
 
     private static uint PidOf(IntPtr hwnd)
@@ -132,7 +151,7 @@ internal static class WindowControl
         var found = IntPtr.Zero;
         EnumWindows((h, _) =>
         {
-            if (!IsAppWindow(h) || ProcessName(PidOf(h)) != target) return true;
+            if (!IsAppWindow(h) || ProcessName(RealPid(h)) != target) return true;
             found = h;
             return false;
         }, IntPtr.Zero);
@@ -146,7 +165,7 @@ internal static class WindowControl
         var list = new List<IntPtr>();
         EnumWindows((h, _) =>
         {
-            if (IsAppWindow(h) && ProcessName(PidOf(h)) == target) list.Add(h);
+            if (IsAppWindow(h) && ProcessName(RealPid(h)) == target) list.Add(h);
             return true;
         }, IntPtr.Zero);
         return list;
@@ -187,7 +206,43 @@ internal static class WindowControl
 
     // ---- Commands -----------------------------------------------------------------------------
 
-    public static void Execute(string command, string? app, string? launch, string? region)
+    /// <summary>
+    /// Exact position for the "move" command: monitor (1-based, left to right; 0 = the one the window is on),
+    /// x/y relative to that monitor's work area (the screen minus the taskbar), w/h null = keep the size.
+    /// </summary>
+    public sealed record Placement(int Monitor, int X, int Y, int? W, int? H);
+
+    private static List<Screen> OrderedScreens() => Screen.AllScreens.OrderBy(s => s.Bounds.Left).ThenBy(s => s.Bounds.Top).ToList();
+
+    /// <summary>Monitors as the editor shows them: index (1-based), name, work-area size.</summary>
+    public static List<(int Index, string Name, int W, int H, bool Primary)> Monitors() =>
+        OrderedScreens().Select((s, i) => (i + 1, s.DeviceName.TrimStart('\\', '.'), s.WorkingArea.Width, s.WorkingArea.Height, s.Primary)).ToList();
+
+    /// <summary>Where an app's window is now, in Placement terms (for the editor's "use current position").</summary>
+    public static Placement? CurrentPlacement(string app)
+    {
+        var h = Find(app);
+        if (h == IntPtr.Zero || string.IsNullOrWhiteSpace(app)) return null;
+        var b = VisibleBounds(h);
+        var screens = OrderedScreens();
+        var cur = Screen.FromRectangle(b);
+        var idx = screens.FindIndex(s => s.DeviceName == cur.DeviceName);
+        var wa = cur.WorkingArea;
+        return new Placement(idx + 1, b.Left - wa.Left, b.Top - wa.Top, b.Width, b.Height);
+    }
+
+    private static void MoveTo(IntPtr h, Placement p)
+    {
+        var screens = OrderedScreens();
+        if (p.Monitor > screens.Count) throw new ActionException(L.F("Lo schermo {0} non è collegato", p.Monitor));
+        if (IsZoomed(h) || IsIconic(h)) ShowWindow(h, SW_RESTORE);
+        var cur = VisibleBounds(h);
+        var wa = (p.Monitor >= 1 ? screens[p.Monitor - 1] : Screen.FromRectangle(cur)).WorkingArea;
+        int w = p.W is > 0 ? p.W.Value : cur.Width, hh = p.H is > 0 ? p.H.Value : cur.Height;
+        Place(h, new Rectangle(wa.Left + p.X, wa.Top + p.Y, w, hh));
+    }
+
+    public static void Execute(string command, string? app, string? launch, string? region, Placement? place = null)
     {
         var h = Find(app);
         if (h == IntPtr.Zero)
@@ -218,6 +273,7 @@ internal static class WindowControl
             }
             case "nextMonitor": MoveToNextMonitor(h); break;
             case "snap": Snap(h, region ?? "left"); break;
+            case "move": MoveTo(h, place ?? new Placement(0, 0, 0, null, null)); break;
             default: throw new ActionException(L.T("Comando finestra non valido"));
         }
     }
@@ -253,7 +309,7 @@ internal static class WindowControl
 
     private static void MoveToNextMonitor(IntPtr h)
     {
-        var screens = Screen.AllScreens.OrderBy(s => s.Bounds.Left).ThenBy(s => s.Bounds.Top).ToList();
+        var screens = OrderedScreens();
         if (screens.Count < 2) throw new ActionException(L.T("C'è un solo schermo"));
         var bounds = VisibleBounds(h);
         var current = Screen.FromRectangle(bounds);

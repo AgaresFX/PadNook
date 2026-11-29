@@ -24,6 +24,7 @@ import { StreamlabsActionEditor, streamlabsDefault } from './StreamlabsEditor';
 import { LightroomActionEditor, lightroomDefault } from './LightroomEditor';
 import { PathInput } from './PathInput';
 import { KEY_GROUPS, KNOWN_KEYS, MODIFIERS, keyLabel } from './keys';
+import { IfActionEditor, VariableActionEditor } from './LogicEditor';
 
 const TYPE_GROUPS: [string, [string, string][]][] = [
   [
@@ -68,6 +69,13 @@ const TYPE_GROUPS: [string, [string, string][]][] = [
       ['lightroom', tr('Lightroom Classic (sviluppo, stelle, bandierine…)')],
       ['http', tr('Richiesta HTTP / webhook (Discord, Telegram, Home Assistant…)')],
       ['plugin', 'Plugin'],
+    ],
+  ],
+  [
+    tr('Logica'),
+    [
+      ['variable', tr('Variabile (imposta, +1, −1, sì/no)')],
+      ['if', tr('Se… allora… altrimenti')],
     ],
   ],
   ['PadNook', [['navigate', tr('Navigazione (pagine e profili)')]]],
@@ -121,6 +129,10 @@ function defaultFor(type: string): Action | null {
       return streamlabsDefault();
     case 'lightroom':
       return lightroomDefault();
+    case 'variable':
+      return { type: 'variable', name: '', op: 'set', value: '' };
+    case 'if':
+      return { type: 'if', conditions: [{ subject: 'var:', op: 'eq', value: '' }], match: 'all', then: null, else: null };
     case 'plugin': {
       const p = useDeck.getState().plugins.find((x) => x.actions.length);
       return p ? pluginDefault(p.id, p.actions[0].id) : { type: 'plugin', plugin: '', action: '', fields: {} };
@@ -214,6 +226,8 @@ export function ActionEditor({
       )}
 
       {value?.type === 'macro' && <MacroEditor value={value} onChange={onChange} />}
+      {value?.type === 'variable' && <VariableActionEditor value={value} onChange={onChange} />}
+      {value?.type === 'if' && <IfActionEditor value={value} onChange={onChange} nested={nested} serverOnly={serverOnly} />}
       {value?.type === 'mouse' && <MouseEditor value={value} onChange={onChange} />}
       {value?.type === 'discord' && <DiscordActionEditor value={value} onChange={onChange} />}
 

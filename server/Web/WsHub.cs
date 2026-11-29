@@ -157,7 +157,9 @@ public sealed class WsHub
         {
             switch (t)
             {
-                case "ping": await s.SendAsync(new JsonObject { ["t"] = "pong" }); return;
+                // The config revision rides on every pong: a device that missed a profile.changed
+                // (iOS keeps dead-looking sockets around) notices the gap and asks for a full resync.
+                case "ping": await s.SendAsync(new JsonObject { ["t"] = "pong", ["rev"] = _config.Rev }); return;
                 case "hello": await HelloAsync(s, msg); return;
                 case "pair": await PairAsync(s, msg, rid); return;
             }
@@ -203,7 +205,16 @@ public sealed class WsHub
                     var keyId = J.Str(msg["keyId"]) ?? throw new ArgumentException(L.T("Id tasto mancante"));
                     var on = J.Bool(msg["on"]) ?? false;
                     _toggles.Set(keyId, on);
-                    await BroadcastRawAsync(new JsonObject { ["t"] = "toggle.state", ["keyId"] = keyId, ["on"] = on }.ToJsonString(), except: null);
+                    BroadcastToggle(keyId, on);
+                    // Groups and links stay consistent when the state is set from the editor too
+                    // (state only: the editor never runs actions from here).
+                    if (J.Str(msg["profileId"]) is { } pid
+                        && ProfileToggles(pid).FirstOrDefault(k => J.Str(k["id"]) == keyId)?["toggle"] is JsonObject me)
+                    {
+                        var stateOnly = (JsonObject)me.DeepClone();
+                        stateOnly.Remove("linksRun");
+                        ApplyToggleLinks(s, pid, keyId, stateOnly, on);
+                    }
                     return;
                 }
                 case "edit.timer":
@@ -331,6 +342,54 @@ public sealed class WsHub
                         }
                     });
                     return;
+                case "edit.automations.get":
+                    await s.SendAsync(AutomationsMessage(rid));
+                    return;
+                case "edit.automations.put":
+                {
+                    if (msg["automations"] is not JsonArray list) throw new ArgumentException(L.T("Automazioni mancanti"));
+                    _config.UpdateSettings(st => st["automations"] = list.DeepClone());
+                    await s.SendAsync(AutomationsMessage(rid));
+                    return;
+                }
+                case "edit.automation.run":
+                {
+                    var id = J.Str(msg["id"]) ?? "";
+                    var a = (_config.SettingsSnapshot()["automations"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(x => J.Str(x["id"]) == id)
+                            ?? throw new ArgumentException(L.T("Automazione non trovata"));
+                    _automations?.Run(id, J.Str(a["name"]) ?? id, a["action"] as JsonObject);
+                    await Task.Delay(400);
+                    await s.SendAsync(AutomationsMessage(rid));
+                    return;
+                }
+                case "edit.var.set":
+                {
+                    var name = J.Str(msg["name"]) ?? "";
+                    _live?.State.SetVariable(name, J.Str(msg["op"]) ?? "set", J.Str(msg["value"]));
+                    await s.SendAsync(AutomationsMessage(rid));
+                    return;
+                }
+                case "edit.processes":
+                {
+                    // Editor picker: programs with a window (+ every process of the session with all=true).
+                    var items = await Task.Run(() => Platform.ProcessList.List(J.Bool(msg["all"]) == true));
+                    await s.SendAsync(new JsonObject { ["t"] = "processes", ["rid"] = rid, ["items"] = items });
+                    return;
+                }
+                case "edit.window.bounds":
+                {
+                    // Editor: current position of an app's window + the list of monitors.
+                    var app = J.Str(msg["app"]) ?? "";
+                    var p = await Task.Run(() => Platform.WindowControl.CurrentPlacement(app));
+                    var mons = new JsonArray();
+                    foreach (var m in Platform.WindowControl.Monitors())
+                        mons.Add(new JsonObject { ["index"] = m.Index, ["name"] = m.Name, ["w"] = m.W, ["h"] = m.H, ["primary"] = m.Primary });
+                    var reply = new JsonObject { ["t"] = "window.bounds", ["rid"] = rid, ["monitors"] = mons };
+                    if (p is not null)
+                        reply["bounds"] = new JsonObject { ["monitor"] = p.Monitor, ["x"] = p.X, ["y"] = p.Y, ["w"] = p.W, ["h"] = p.H };
+                    await s.SendAsync(reply);
+                    return;
+                }
                 case "edit.mouse.pos":
                 {
                     var (x, y) = Platform.Win32Input.CursorPosition();
@@ -617,6 +676,8 @@ public sealed class WsHub
             ["audioApps"] = audioApps,
             ["apps"] = new JsonArray(apps.Select(a => (JsonNode?)JsonValue.Create(a)).ToArray()),
             ["screenshotFolder"] = SystemControl.DefaultScreenshotFolder,
+            ["version"] = Program.Version,
+            ["windows"] = Environment.OSVersion.Version.ToString(3),
             ["obs"] = _obs is null ? null : await _obs.InfoAsync(),
             ["secrets"] = SecretNames(),
             ["twitch"] = _twitch?.Info(),
@@ -781,11 +842,17 @@ public sealed class WsHub
         else if (J.Str(key["kind"]) == "toggle")
         {
             // Toggle: flip the shared state, then run the action for the new state.
-            var on = _toggles.Flip(keyId);
-            _ = BroadcastRawAsync(new JsonObject { ["t"] = "toggle.state", ["keyId"] = keyId, ["on"] = on }.ToJsonString(), except: null);
             var toggle = key["toggle"];
+            var group = J.Str(toggle?["group"])?.Trim();
+            // Radio group: pressing the key that is already ON keeps it ON (runs its action again),
+            // unless the group allows turning everything off.
+            var on = !string.IsNullOrEmpty(group) && _toggles.Get(keyId) && J.Bool(toggle?["groupAllowOff"]) != true
+                ? true
+                : _toggles.Flip(keyId);
+            BroadcastToggle(keyId, on);
             var same = J.Bool(toggle?["sameAction"]) ?? true;
             actionNode = on || same ? toggle?["onAction"] : toggle?["offAction"];
+            ApplyToggleLinks(s, profileId, keyId, toggle, on);
         }
         else
         {
@@ -812,12 +879,95 @@ public sealed class WsHub
         });
     }
 
-    /// <summary>Slider keys: "slider" sets the value (0..100), "slider.tap" toggles mute.</summary>
+    private void BroadcastToggle(string keyId, bool on)
+    {
+        _ = BroadcastRawAsync(new JsonObject { ["t"] = "toggle.state", ["keyId"] = keyId, ["on"] = on }.ToJsonString(), except: null);
+        _automations?.Kick(); // automations watching this toggle react at once
+    }
+
+    private Live.AutomationEngine? _automations;
+
+    public void AttachAutomations(Live.AutomationEngine engine) => _automations = engine;
+
+    /// <summary>Editor: automations, their last run, and the variables with their values.</summary>
+    private JsonObject AutomationsMessage(string? rid)
+    {
+        var vars = new JsonObject();
+        if (_live is not null)
+            foreach (var (k, v) in _live.State.Variables()) vars[k] = v;
+        return new JsonObject
+        {
+            ["t"] = "automations",
+            ["rid"] = rid,
+            ["automations"] = _config.SettingsSnapshot()["automations"]?.DeepClone() ?? new JsonArray(),
+            ["status"] = _automations?.Status() ?? new JsonObject(),
+            ["variables"] = vars,
+        };
+    }
+
+    /// <summary>All toggle keys of a profile (any page).</summary>
+    private List<JsonObject> ProfileToggles(string profileId)
+    {
+        var (_, profiles) = _config.Snapshot();
+        var profile = profiles.OfType<JsonObject>().FirstOrDefault(p => J.Str(p["id"]) == profileId);
+        return (profile?["pages"] as JsonArray)?.OfType<JsonObject>()
+            .SelectMany(pg => (pg["keys"] as JsonArray)?.OfType<JsonObject>() ?? Enumerable.Empty<JsonObject>())
+            .Where(k => J.Str(k["kind"]) == "toggle")
+            .ToList() ?? new();
+    }
+
+    /// <summary>
+    /// After a toggle changed: turns OFF the other keys of its radio group (state only) and moves its
+    /// linked toggles to the same state, optionally running their actions too.
+    /// </summary>
+    private void ApplyToggleLinks(WsSession s, string profileId, string keyId, JsonNode? toggle, bool on) =>
+        ApplyToggleLinks(s, profileId, keyId, toggle, on, ProfileToggles(profileId), new HashSet<string> { keyId });
+
+    private void ApplyToggleLinks(WsSession s, string profileId, string keyId, JsonNode? toggle, bool on,
+        List<JsonObject> all, HashSet<string> visited)
+    {
+        var group = J.Str(toggle?["group"])?.Trim();
+        var links = (toggle?["links"] as JsonArray)?.Select(J.Str).OfType<string>().ToHashSet() ?? new();
+        if (string.IsNullOrEmpty(group) && links.Count == 0) return;
+        var runLinked = J.Bool(toggle?["linksRun"]) == true;
+        foreach (var k in all)
+        {
+            var id = J.Str(k["id"]) ?? "";
+            if (visited.Contains(id)) continue;
+            var t = k["toggle"];
+            bool? to = null;
+            if (links.Contains(id)) to = on;
+            else if (on && !string.IsNullOrEmpty(group) && J.Str(t?["group"])?.Trim() == group) to = false;
+            if (to is not { } target || _toggles.Get(id) == target) continue;
+            visited.Add(id);
+            _toggles.Set(id, target);
+            BroadcastToggle(id, target);
+            if (runLinked && links.Contains(id))
+            {
+                var a = target || (J.Bool(t?["sameAction"]) ?? true) ? t?["onAction"] : t?["offAction"];
+                if (a is JsonObject action)
+                {
+                    var ctx = new ActionContext(s.DeviceId!, _executor);
+                    _ = Task.Run(() => _executor.ExecuteAsync((JsonObject)action.DeepClone(), ctx));
+                }
+            }
+            // The key that just changed carries its own links along (e.g. turned off by a radio group).
+            ApplyToggleLinks(s, profileId, id, t, target, all, visited);
+        }
+    }
+
+    /// <summary>
+    /// Slider keys: "slider" sets the value (0..100), "slider.tap" toggles mute. Mixer keys send the
+    /// same messages with "channel" = index of the bar in key.mixer.channels.
+    /// </summary>
     private void Slider(WsSession s, JsonObject msg, string? rid, bool tap)
     {
         var keyId = J.Str(msg["keyId"]) ?? "";
         var key = _config.FindKey(J.Str(msg["profileId"]) ?? "", J.Str(msg["pageId"]) ?? "", keyId);
-        if (key?["slider"] is not JsonObject cfg || _sliders is null)
+        var cfg = J.Int(msg["channel"]) is { } ch
+            ? (key?["mixer"]?["channels"] as JsonArray) is { } chans && ch >= 0 && ch < chans.Count ? chans[ch] as JsonObject : null
+            : key?["slider"] as JsonObject;
+        if (cfg is null || _sliders is null)
         {
             _ = SendErrorAsync(s, rid, "notFound", L.T("Slider non trovato (configurazione cambiata?)"));
             return;

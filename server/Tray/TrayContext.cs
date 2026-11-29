@@ -103,6 +103,18 @@ internal sealed class TrayContext : ApplicationContext
         _icon.Text = text.Length > 63 ? text[..63] : text;
     }
 
+    private static string IssueUrl(string template, bool withWindows)
+    {
+        var url = $"https://github.com/AgaresFX/PadNook/issues/new?template={template}&version={Uri.EscapeDataString(Program.Version)}";
+        return withWindows ? url + "&windows=" + Uri.EscapeDataString(Environment.OSVersion.Version.ToString(3)) : url;
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception ex) { Log.Error("Unable to open the browser", ex); }
+    }
+
     private void BuildMenu()
     {
         _menu.Items.Clear();
@@ -157,6 +169,14 @@ internal sealed class TrayContext : ApplicationContext
         }));
         _menu.Items.Add(plugins);
         _menu.Items.Add(new ToolStripSeparator());
+        var feedback = new ToolStripMenuItem(L.T("Feedback"));
+        feedback.DropDownItems.Add(new ToolStripMenuItem(L.T("Segnala un problema…"), null, (_, _) => OpenUrl(IssueUrl("bug.yml", true))));
+        feedback.DropDownItems.Add(new ToolStripMenuItem(L.T("Suggerisci una funzione…"), null, (_, _) => OpenUrl(IssueUrl("feature.yml", false))));
+        feedback.DropDownItems.Add(new ToolStripMenuItem(L.T("Domanda o altro…"), null, (_, _) => OpenUrl(IssueUrl("question.yml", false))));
+        feedback.DropDownItems.Add(new ToolStripSeparator());
+        feedback.DropDownItems.Add(new ToolStripMenuItem(L.T("Non hai GitHub? Scrivimi dal sito…"), null, (_, _) =>
+            OpenUrl("https://www.agaresfx.it/contatti?msg=" + Uri.EscapeDataString($"PadNook {Program.Version} · Windows {Environment.OSVersion.Version.ToString(3)}\n\n"))));
+        _menu.Items.Add(feedback);
         if (_svc.Updater?.Available is { } upd)
         {
             _menu.Items.Add(new ToolStripMenuItem(L.F("Installa aggiornamento {0}…", upd.Version), null, (_, _) => PromptUpdate(upd))

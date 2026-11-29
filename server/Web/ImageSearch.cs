@@ -197,12 +197,16 @@ public static class ImageSearch
         return hits;
     }
 
-    private static async Task<List<Hit>> SearchCommonsAsync(string query, CancellationToken ct)
+    /// <summary>Animated GIFs from Wikimedia Commons (free licenses, no API key). Thumbnails stay animated.</summary>
+    public static Task<List<Hit>> SearchGifsAsync(string query, CancellationToken ct) => SearchCommonsAsync(query, ct, gif: true);
+
+    private static async Task<List<Hit>> SearchCommonsAsync(string query, CancellationToken ct, bool gif = false)
     {
         // 960 px is plenty for a key and is one of the thumbnail sizes Wikimedia keeps ready (330 for the grid).
+        // GIFs: 320 px keeps the file small (every frame is stored) and the thumbnail animated.
         var url = "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=24" +
-                  $"&gsrsearch={Uri.EscapeDataString(query + " filetype:bitmap")}" +
-                  "&prop=imageinfo&iiprop=url|extmetadata&iiextmetadatafilter=Artist|LicenseShortName&iiurlwidth=960";
+                  $"&gsrsearch={Uri.EscapeDataString(query + (gif ? " filemime:image/gif" : " filetype:bitmap"))}" +
+                  $"&prop=imageinfo&iiprop=url|extmetadata&iiextmetadatafilter=Artist|LicenseShortName&iiurlwidth={(gif ? 320 : 960)}";
         var json = JsonNode.Parse(await Http.GetStringAsync(url, ct));
         var pages = json?["query"]?["pages"]?.AsObject().Select(p => p.Value).OfType<JsonNode>()
                         .OrderBy(p => p["index"]?.GetValue<int>() ?? int.MaxValue) ?? Enumerable.Empty<JsonNode>();

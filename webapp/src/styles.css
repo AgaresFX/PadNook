@@ -262,6 +262,71 @@ button {
   filter: brightness(1.6);
 }
 
+/* ---- Press animations (style.pressAnim; 'scale' is the .pressed rule above) ---- */
+.key.anim-none.pressed {
+  transform: none;
+  filter: brightness(1.12);
+}
+.key.anim-ripple.pressed {
+  transform: none;
+  filter: none;
+}
+.key-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.32);
+  transform: scale(0);
+  animation: key-ripple 0.6s ease-out forwards;
+  pointer-events: none;
+  z-index: 2;
+}
+@keyframes key-ripple {
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+.key.anim-bounce.pressed {
+  transform: scale(0.86);
+  filter: brightness(1.2);
+}
+.key.bounce-out {
+  animation: key-bounce 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes key-bounce {
+  0% {
+    transform: scale(0.86);
+  }
+  60% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.key.anim-glow.pressed {
+  transform: scale(0.97);
+  filter: brightness(1.45) saturate(1.2);
+  box-shadow:
+    0 0 0 2px rgb(255 255 255 / 0.7),
+    0 0 22px 4px var(--key-glow, #3b82f6);
+}
+.key.anim-pulse.pressed {
+  transform: scale(0.95);
+  filter: brightness(1.25);
+}
+.key.pulse-go {
+  animation: key-pulse 0.55s ease-out;
+}
+@keyframes key-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(255 255 255 / 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 16px rgb(255 255 255 / 0);
+  }
+}
+
 .key.failed {
   animation: shake 0.4s;
   box-shadow: 0 0 0 2px var(--danger);
@@ -975,6 +1040,7 @@ input[type='color'] {
 }
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   margin-top: 16px;
   padding: 2px;
@@ -983,7 +1049,7 @@ input[type='color'] {
   border: 1px solid var(--border);
 }
 .tab {
-  flex: 1;
+  flex: 1 0 auto;
   height: 32px;
   border: none;
   background: transparent;
@@ -1633,6 +1699,27 @@ input[type='color'] {
 
 /* ---- Stage 4: toggles, macros, long press ------------------------------------------- */
 
+/* ON toggles: a green ring (besides the dot) so the state reads at a glance, also on a custom ON color. */
+.key.toggle-on {
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--ok) 85%, transparent),
+    0 0 14px color-mix(in srgb, var(--ok) 28%, transparent);
+}
+.key.toggle-on.selected {
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--ok) 85%, transparent),
+    0 0 0 3px var(--bg),
+    0 0 0 5px var(--accent);
+}
+/* Editor: a key that does nothing yet gets a dashed frame. */
+.key.editing.no-action::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1.5px dashed rgb(255 255 255 / 0.3);
+  border-radius: inherit;
+  pointer-events: none;
+}
 .key.toggle-on::before {
   content: '';
   position: absolute;
@@ -1905,6 +1992,24 @@ input[type='color'] {
   flex: 1;
   min-width: 0;
 }
+.anim-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.anim-demo {
+  height: 54px;
+  border: 0;
+  border-radius: 12px;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+}
+.anim-demo.on {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--accent);
+}
 .check-list {
   display: flex;
   flex-direction: column;
@@ -1949,6 +2054,68 @@ input[type='color'] {
 }
 .key.slider.tapped {
   animation: slider-tap 0.35s ease;
+}
+/* Mixer keys: audio bars side by side, each dragged / tapped on its own. */
+.key.mixer {
+  touch-action: none;
+}
+.mixer-bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 5px;
+  padding: 7px;
+  align-items: stretch;
+  justify-content: center;
+}
+.mixer-strip {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.key.mixer.editing .mixer-strip {
+  cursor: inherit;
+  pointer-events: none;
+}
+.mixer-track {
+  position: relative;
+  flex: 1;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.mixer-strip.dragging-slider .slider-fill {
+  transition: none;
+}
+.mixer-value {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #fff;
+  pointer-events: none;
+}
+.mixer-name {
+  text-align: center;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.mixer-strip.tapped {
+  animation: slider-tap 0.35s ease;
+}
+.mixer-strip.failed .mixer-track {
+  outline: 2px solid #e5484d;
 }
 @keyframes slider-tap {
   50% {
@@ -2124,4 +2291,325 @@ input[type='color'] {
   letter-spacing: 4px;
   font-family: var(--mono);
   font-weight: 500;
+}
+
+.field-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* ---- Icon editor ---- */
+.icon-editor {
+  width: min(760px, 100%);
+  max-height: 90vh;
+}
+.icon-editor-body {
+  display: flex;
+  gap: 18px;
+  min-height: 0;
+  overflow: hidden;
+}
+.icon-editor-preview {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 260px;
+}
+.icon-editor-canvas {
+  width: 260px;
+  height: 260px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background:
+    repeating-conic-gradient(rgb(255 255 255 / 0.05) 0 25%, transparent 0 50%) 0 0 / 20px 20px,
+    var(--surface-2, #1b1d24);
+}
+.icon-editor-controls {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+  max-height: calc(90vh - 90px);
+}
+@media (max-width: 640px) {
+  .icon-editor-body {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+}
+
+/* ---- Running programs picker ---- */
+.process-dialog {
+  width: min(620px, 100%);
+}
+.process-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  min-height: 0;
+  max-height: 55vh;
+}
+.process-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.process-row:hover {
+  background: rgb(255 255 255 / 0.06);
+}
+.process-row img,
+.process-noicon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.process-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+.process-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.process-badge {
+  display: inline-flex;
+  color: var(--accent);
+}
+.process-sub {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Key with a song cover as background: a dark fade keeps title and artist readable. */
+.key.has-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.1) 55%, transparent);
+  pointer-events: none;
+}
+.key.has-cover .key-label,
+.key.has-cover .key-icon {
+  position: relative;
+  z-index: 1;
+}
+.key.has-cover .key-label {
+  position: absolute;
+}
+
+/* ---- Logic: conditions, if/then/else, automations ---- */
+.condition {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.condition-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.condition-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.condition-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.if-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.if-branch {
+  border-left: 3px solid #22c55e;
+  padding-left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.if-branch.else {
+  border-left-color: #6b7280;
+}
+.if-branch-title {
+  font-weight: 600;
+  font-size: 13px;
+}
+.day-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.automation-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.automation-card.disabled {
+  opacity: 0.6;
+}
+.automation-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.automation-toggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+.automation-toggle .chev {
+  transition: transform 0.15s;
+  display: inline-block;
+}
+.automation-toggle .chev.open {
+  transform: rotate(90deg);
+}
+.automation-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.automation-only-if summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.var-row {
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) 1.2fr auto;
+  gap: 6px;
+  align-items: center;
+}
+.var-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Feedback menu ------------------------------------------------------------------- */
+.feedback {
+  position: relative;
+}
+.feedback-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  width: 300px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.4);
+  animation: feedback-in 0.14s var(--ease);
+}
+@keyframes feedback-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.feedback-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 13px;
+  transition: background-color 0.12s var(--ease);
+}
+.feedback-item .ui-icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--text-2);
+}
+.feedback-item:hover,
+.feedback-item:focus-visible {
+  background: var(--surface-3);
+}
+.feedback-item:focus-visible,
+.feedback-alt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.feedback-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.feedback-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 8px 10px 4px;
+  border-top: 1px solid var(--border);
+}
+.feedback-alt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  color: var(--text-2);
+  text-decoration: none;
+  border-radius: 4px;
+  transition: color 0.12s var(--ease);
+}
+.feedback-alt:hover {
+  color: var(--text);
+}
+.feedback-meta {
+  padding: 4px 10px 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+@media (max-width: 480px) {
+  .feedback-menu {
+    width: min(300px, calc(100vw - 24px));
+  }
 }

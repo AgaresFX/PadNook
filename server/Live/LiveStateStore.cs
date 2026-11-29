@@ -26,6 +26,8 @@ public sealed class LiveStateStore : IDisposable
     {
         public Dictionary<string, double> Counters { get; set; } = new();
         public Dictionary<string, TimerState> Timers { get; set; } = new();
+        /// <summary>Variables: numbers in invariant format, "true"/"false" for yes/no, or any text.</summary>
+        public Dictionary<string, string> Variables { get; set; } = new();
     }
 
     private readonly string _file;
@@ -74,6 +76,94 @@ public sealed class LiveStateStore : IDisposable
 
     private static JsonObject CounterValue(double v) =>
         LiveService.V(v.ToString("0.##", L.Culture), v);
+
+    public double CounterValueOf(string name)
+    {
+        lock (_gate) return _data.Counters.GetValueOrDefault(name.Trim());
+    }
+
+    // ---- Variables ----------------------------------------------------------------------------
+
+    /// <summary>A variable changed (name). Automations listen to it.</summary>
+    public event Action<string>? VariableChanged;
+
+    public static bool TryNumber(string? s, out double d) =>
+        double.TryParse(s?.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d);
+
+    /// <summary>Yes/no meaning of a text: sì, si, yes, true, on, 1 (or any non-zero number).</summary>
+    public static bool? Truthy(string? s)
+    {
+        var t = s?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(t)) return null;
+        if (t is "true" or "sì" or "si" or "yes" or "on" or "acceso") return true;
+        if (t is "false" or "no" or "off" or "spento") return false;
+        return TryNumber(t, out var d) ? d != 0 : null;
+    }
+
+    public string? Variable(string name)
+    {
+        lock (_gate) return _data.Variables.TryGetValue(name.Trim(), out var v) ? v : null;
+    }
+
+    public Dictionary<string, string> Variables()
+    {
+        lock (_gate) return new(_data.Variables);
+    }
+
+    /// <param name="op">set | add | sub | toggle | reset | delete</param>
+    public string? SetVariable(string name, string op, string? value)
+    {
+        name = CleanVar(name);
+        string? next;
+        lock (_gate)
+        {
+            _data.Variables.TryGetValue(name, out var cur);
+            TryNumber(cur, out var n);
+            TryNumber(value, out var step);
+            next = op switch
+            {
+                "add" => Fmt(n + (value is null ? 1 : step)),
+                "sub" => Fmt(n - (value is null ? 1 : step)),
+                "toggle" => Truthy(cur) == true ? "false" : "true",
+                "reset" or "delete" => null,
+                _ => Normalize(value),
+            };
+            if (next is null) _data.Variables.Remove(name); else _data.Variables[name] = next;
+            Save();
+        }
+        if (next is null && op == "delete") _live.Remove($"var:{name}");
+        else _live.Publish($"var:{name}", VariableValue(next));
+        VariableChanged?.Invoke(name);
+        return next;
+    }
+
+    /// <summary>Stored form of a value typed by the user: yes/no words -> true/false, numbers -> invariant.</summary>
+    private static string Normalize(string? v)
+    {
+        var t = v?.Trim() ?? "";
+        var l = t.ToLowerInvariant();
+        if (l is "true" or "sì" or "si" or "yes" or "on") return "true";
+        if (l is "false" or "no" or "off") return "false";
+        return TryNumber(t, out var n) ? Fmt(n) : t;
+    }
+
+    private static string Fmt(double d) => d.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Live value of a variable: yes/no shown as Sì/No, numbers in the local format.</summary>
+    public static JsonObject VariableValue(string? v)
+    {
+        if (v is null) return LiveService.V("—");
+        if (v is "true" or "false") return LiveService.V(v == "true" ? L.T("Sì") : L.T("No"), v == "true" ? 1 : 0, v == "true");
+        if (TryNumber(v, out var d)) return LiveService.V(d.ToString("0.##", L.Culture), d);
+        return LiveService.V(v);
+    }
+
+    private static string CleanVar(string name)
+    {
+        name = name.Trim();
+        if (name.Length == 0) throw new Actions.ActionException(L.T("Nome della variabile mancante"));
+        return name.Length > 60 ? name[..60] : name;
+    }
 
     // ---- Timers -------------------------------------------------------------------------------
 
@@ -230,6 +320,7 @@ public sealed class LiveStateStore : IDisposable
         {
             foreach (var (n, v) in _data.Counters) items.Add(($"counter:{n}", CounterValue(v)));
             foreach (var (n, t) in _data.Timers) items.Add(($"timer:{n}", TimerValue(t)));
+            foreach (var (n, v) in _data.Variables) items.Add(($"var:{n}", VariableValue(v)));
         }
         _live.PublishMany(items);
     }
@@ -239,6 +330,7 @@ public sealed class LiveStateStore : IDisposable
     {
         if (source.StartsWith("counter:", StringComparison.Ordinal)) return CounterValue(0);
         if (source.StartsWith("timer:", StringComparison.Ordinal)) return TimerValue(new TimerState());
+        if (source.StartsWith("var:", StringComparison.Ordinal)) return VariableValue(null);
         return null;
     }
 

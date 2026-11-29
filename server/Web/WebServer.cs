@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace PadNook.Web;
 
 /// <summary>Kestrel host: serves the embedded webapp and the WebSocket endpoint.</summary>
-public sealed class WebServer(WsHub hub, SecurityStore security, ImageStore images, int port)
+public sealed class WebServer(WsHub hub, SecurityStore security, ImageStore images, int port, Live.MediaWatcher? media = null)
 {
     private WebApplication? _app;
 
@@ -74,6 +74,13 @@ public sealed class WebServer(WsHub hub, SecurityStore security, ImageStore imag
         app.MapGet("/api/imagesearch", SearchImagesAsync);
         app.MapGet("/api/imagefetch", FetchImageAsync);
         app.MapGet("/api/programicon", ProgramIconAsync);
+        // Cover of the song playing on the PC (key "In riproduzione"); the hash in the URL changes with it.
+        app.MapGet("/media/cover/{hash}", (HttpContext ctx, string hash) =>
+        {
+            if (media?.Cover(hash) is not { } c) return Results.NotFound();
+            ctx.Response.Headers.CacheControl = "public, max-age=86400, immutable";
+            return Results.File(c.Data, c.Type);
+        });
         app.MapGet("/images/{id}", (HttpContext ctx, string id) =>
         {
             var path = images.PathFor(id);
@@ -120,9 +127,12 @@ public sealed class WebServer(WsHub hub, SecurityStore security, ImageStore imag
             {
                 try
                 {
-                    var hits = ctx.Request.Query["kind"] == "photos"
-                        ? await ImageSearch.SearchPhotosAsync(q, ctx.RequestAborted)
-                        : await ImageSearch.SearchIconsAsync(q, ctx.RequestAborted);
+                    var hits = ctx.Request.Query["kind"].ToString() switch
+                    {
+                        "photos" => await ImageSearch.SearchPhotosAsync(q, ctx.RequestAborted),
+                        "gifs" => await ImageSearch.SearchGifsAsync(q, ctx.RequestAborted),
+                        _ => await ImageSearch.SearchIconsAsync(q, ctx.RequestAborted),
+                    };
                     result = Results.Text(ImageSearch.ToJson(hits), "application/json");
                 }
                 catch (Exception ex) when (!ctx.RequestAborted.IsCancellationRequested)

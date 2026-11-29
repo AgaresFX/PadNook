@@ -1,8 +1,8 @@
 import { tr } from '../i18n';
 // Editors for the audio, soundboard, system, window, counter/timer, OBS and plugin actions.
-import { useEffect, useId } from 'react';
-import { refreshPcInfo } from '../net/client';
-import { useDeck } from '../state/store';
+import { useEffect, useId, useState } from 'react';
+import { refreshPcInfo, request } from '../net/client';
+import { showToast, useDeck } from '../state/store';
 import type {
   Action,
   CounterAction,
@@ -24,6 +24,7 @@ import { Segmented, Toggle } from './controls';
 import { PathInput } from './PathInput';
 import { isDesktop } from '../lib/desktop';
 import { Icon } from '../ui/Icon';
+import { ProcessPicker } from './ProcessPicker';
 
 type Change = (a: Action) => void;
 
@@ -135,16 +136,36 @@ export function AppField({
 }) {
   const info = usePcInfo();
   const id = useId();
+  const [picking, setPicking] = useState(false);
   const list = source === 'sessions' ? [...(info?.sessions ?? []), ...(info?.apps ?? [])] : (info?.apps ?? []);
   return (
     <label className="field">
       <span>{label}</span>
       <div className="inline-row">
         <input className="input mono" list={id} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
-        <button type="button" className="btn" onClick={() => void refreshPcInfo()} title={tr("Aggiorna l'elenco delle app aperte sul PC")}>
-          ↻
+        <button
+          type="button"
+          className="btn"
+          onClick={(e) => {
+            e.preventDefault();
+            setPicking(true);
+          }}
+          title={tr('Scegli tra i programmi aperti sul PC')}
+        >
+          <Icon name="app-window" /> {tr('Scegli…')}
         </button>
       </div>
+      {picking && (
+        <ProcessPicker
+          prefer={source === 'sessions' ? 'audio' : undefined}
+          onClose={() => setPicking(false)}
+          onPick={(p) => {
+            onChange(p.name);
+            setPicking(false);
+            void refreshPcInfo();
+          }}
+        />
+      )}
       <datalist id={id}>
         {[...new Set(list)].map((a) => (
           <option key={a} value={a} />
@@ -527,6 +548,7 @@ export const WINDOW_GROUPS: [string, [WindowCommand, string][]][] = [
       ['toggleMax', tr('Massimizza / ripristina')],
       ['snap', tr('Sposta in una zona dello schermo')],
       ['nextMonitor', tr('Sposta sullo schermo successivo')],
+      ['move', tr('Sposta e ridimensiona (coordinate esatte)')],
       ['topmost', tr('Sempre in primo piano (attiva/disattiva)')],
       ['close', tr('Chiudi')],
     ],
@@ -561,6 +583,7 @@ export function WindowEditor({ value, onChange }: { value: WindowAction; onChang
           onChange={(region) => onChange({ ...value, region })}
         />
       )}
+      {c === 'move' && <WindowMoveFields value={value} onChange={onChange} />}
       <AppField
         label={c === 'focus' ? tr('App da portare in primo piano') : tr('App (vuoto = finestra attiva sul PC)')}
         value={value.app ?? ''}
@@ -579,6 +602,83 @@ export function WindowEditor({ value, onChange }: { value: WindowAction; onChang
           />
         </label>
       )}
+    </>
+  );
+}
+
+interface MonitorInfo {
+  index: number;
+  name: string;
+  w: number;
+  h: number;
+  primary: boolean;
+}
+
+/** Monitor, position and size for "move"; "Usa la posizione attuale" reads them from the app's window. */
+function WindowMoveFields({ value, onChange }: { value: WindowAction; onChange: Change }) {
+  const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    request({ t: 'edit.window.bounds', app: '' })
+      .then((m) => setMonitors(m.monitors ?? []))
+      .catch(() => {});
+  }, []);
+  const num = (label: string, field: 'x' | 'y' | 'w' | 'h', placeholder?: string) => (
+    <label className="field">
+      <span>{label}</span>
+      <input
+        className="input mono"
+        type="number"
+        value={value[field] ?? ''}
+        placeholder={placeholder}
+        onChange={(e) => onChange({ ...value, [field]: e.target.value === '' ? null : Math.round(Number(e.target.value)) })}
+      />
+    </label>
+  );
+  const readCurrent = async () => {
+    if (!value.app?.trim()) {
+      showToast(tr("Scegli prima l'app qui sotto: la sua finestra dev'essere aperta"), 'error', 3500);
+      return;
+    }
+    setBusy(true);
+    try {
+      const m = await request({ t: 'edit.window.bounds', app: value.app });
+      setMonitors(m.monitors ?? []);
+      if (!m.bounds) showToast(tr('Nessuna finestra aperta di «{0}»', value.app), 'error', 3500);
+      else onChange({ ...value, ...m.bounds });
+    } catch (e) {
+      showToast((e as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <label className="field">
+        <span>{tr('Schermo')}</span>
+        <select className="input" value={value.monitor ?? 0} onChange={(e) => onChange({ ...value, monitor: Number(e.target.value) })}>
+          <option value={0}>{tr('Quello in cui si trova la finestra')}</option>
+          {monitors.map((m) => (
+            <option key={m.index} value={m.index}>
+              {tr('Schermo {0} · {1}×{2}{3}', m.index, m.w, m.h, m.primary ? tr(' (principale)') : '')}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="field-grid-2">
+        {num('X', 'x')}
+        {num('Y', 'y')}
+        {num(tr('Larghezza'), 'w', tr('uguale'))}
+        {num(tr('Altezza'), 'h', tr('uguale'))}
+      </div>
+      <button type="button" className="btn" disabled={busy} onClick={() => void readCurrent()}>
+        {busy ? tr('Lettura…') : tr("Usa la posizione attuale dell'app")}
+      </button>
+      <p className="muted small hint">
+        {tr(
+          "Pixel dall'angolo in alto a sinistra dello schermo (esclusa la barra delle applicazioni). Larghezza e altezza vuote = la finestra mantiene la sua dimensione. Sistema la finestra come ti piace e premi «Usa la posizione attuale».",
+        )}
+      </p>
     </>
   );
 }

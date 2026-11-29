@@ -1,12 +1,12 @@
 import { tr } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { copyKey, duplicateKey, pasteKey } from './keyOps';
-import { closeEditor, lockEditor, selectProfile, setToggleState, updateProfile } from '../net/client';
+import { closeEditor, lockEditor, redo, selectProfile, setToggleState, undo, updateProfile } from '../net/client';
 import { useDeckOrientation, useOrientation } from '../lib/hooks';
 import { resolveLayout } from '../lib/layout';
 import { LucideGlyph } from '../lib/lucide';
 import { currentPage, homePage, showToast, useCurrentPage, useCurrentProfile, useDeck } from '../state/store';
-import type { IconStyle, Key, ToggleConfig } from '../types';
+import type { IconStyle, Key, PressAnim, ToggleConfig } from '../types';
 import { StatusDot } from '../ui/Overlays';
 import { ActionEditor } from './ActionEditor';
 import { ColorField, Section, Segmented, Slider, Stepper, SubTabs, Toggle, useRemembered } from './controls';
@@ -15,18 +15,24 @@ import { addPage, deleteKey, goToPage, openFolder, renamePage, setKeyKind, setTi
 import { IconPicker, ImagePicker } from './pickers';
 import { LiveSections, PRESETS, applyPresetKeepingAction, isTimerKey, presetForAction, syncLiveWithAction } from './LiveEditor';
 import { TimerSections } from './TimerKeyEditor';
-import { KeyPreview } from '../deck/KeyView';
+import { MixerSections } from './MixerEditor';
+import { ToggleGroupSection } from './ToggleGroupEditor';
+import { IconEditor, defaultDesign } from './IconEditor';
+import { KeyPreview, flash, pressEffect } from '../deck/KeyView';
 import { isDesktop } from '../lib/desktop';
 import { fetchProgramIcon, hasProgramIcon, programIconIds } from '../lib/images';
 import { SliderSections } from './SliderEditor';
 import { SoundKeySections, SoundpadSettingsPanel, addSoundpadPage, isSoundpadPage } from './SoundpadEditor';
 import { Icon, type IconName } from '../ui/Icon';
+import { FeedbackMenu } from './FeedbackMenu';
 
 // ---- Top bar ------------------------------------------------------------------------------
 
 export function EditorBar() {
   const profiles = useDeck((s) => s.profiles);
   const profileId = useDeck((s) => s.profileId);
+  const undoCount = useDeck((s) => s.undoCount);
+  const redoCount = useDeck((s) => s.redoCount);
   const actual = useOrientation();
   const shown = useDeckOrientation();
 
@@ -58,6 +64,13 @@ export function EditorBar() {
           <span className="orient-label">{shown === 'portrait' ? tr('Verticale') : tr('Orizzontale')}</span>
         </button>
         <div className="spacer" />
+        <FeedbackMenu />
+        <button className="btn ghost icon-only" onClick={undo} disabled={!undoCount} title={tr('Annulla (Ctrl+Z)')}>
+          <Icon name="undo-2" />
+        </button>
+        <button className="btn ghost icon-only" onClick={redo} disabled={!redoCount} title={tr('Ripeti (Ctrl+Y)')}>
+          <Icon name="redo-2" />
+        </button>
         {!isDesktop && (
           <>
             <button className="btn ghost hide-narrow" onClick={() => useDeck.setState({ pinMode: 'set', pinError: null })}>
@@ -143,7 +156,9 @@ export function EditorPanel() {
       const sel = useDeck.getState().selectedKeyId;
       const pg = currentPage(useDeck.getState());
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === 'c' && sel) copyKey(sel);
+      if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) undo();
+      else if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) redo();
+      else if (mod && e.key.toLowerCase() === 'c' && sel) copyKey(sel);
       else if (mod && e.key.toLowerCase() === 'v') pasteKey(orientation);
       else if (mod && e.key.toLowerCase() === 'd' && sel) duplicateKey(sel, orientation);
       else if ((e.key === 'Delete' || e.key === 'Backspace') && sel && pg) {
@@ -231,6 +246,8 @@ function ToggleSections({
           />
           {!toggle.sameAction && <ActionEditor value={toggle.offAction} onChange={(a) => editT((t) => (t.offAction = a))} />}
         </Section>
+
+        <ToggleGroupSection k={k} toggle={toggle} edit={edit} />
       </>
     );
 
@@ -399,6 +416,15 @@ const ICON_DEFAULTS: Record<IconStyle['kind'], string> = {
   image: '',
 };
 
+const PRESS_ANIMS: [PressAnim, string][] = [
+  ['scale', tr('Schiaccia')],
+  ['bounce', tr('Rimbalzo')],
+  ['ripple', tr('Onda')],
+  ['glow', tr('Bagliore')],
+  ['pulse', tr('Impulso')],
+  ['none', tr('Nessuna')],
+];
+
 /** Key types shown in the tiles; "timer" is a dynamic key with its own timer, edited in one tab. */
 type KindTile = Key['kind'] | 'timer';
 
@@ -423,6 +449,7 @@ const KINDS: [KindTile, IconName, string, string][] = [
     'Slider',
     tr('Trascina il dito sul tasto per regolare volume, microfono, luminosità o un cursore di Lightroom.'),
   ],
+  ['mixer', 'sliders-vertical', 'Mixer', tr('Più barre di volume in un solo tasto (es. tre app): trascini e tocchi ognuna per conto suo.')],
   ['folder', 'folder', tr('Cartella'), tr('Apre una pagina con altri tasti.')],
 ];
 
@@ -459,6 +486,10 @@ const TABS: Record<KindTile, [Tab, string][]> = {
     ['action', tr('Cartella')],
     ['look', tr('Aspetto')],
   ],
+  mixer: [
+    ['action', 'Mixer'],
+    ['look', tr('Aspetto')],
+  ],
 };
 
 type Gesture = 'tap' | 'long' | 'double';
@@ -472,6 +503,7 @@ function KeyInspector({ k, pageId }: { k: Key; pageId: string }) {
   const page = useCurrentPage();
   const orientation = useDeckOrientation();
   const [pickingIcon, setPickingIcon] = useState(false);
+  const [designing, setDesigning] = useState(false);
   const [kindMenu, setKindMenu] = useState(false);
   const [gestureState, setGesture] = useRemembered<Gesture>('key.gesture', 'tap');
   const [lookState, setLook] = useRemembered<LookTab>('key.look', 'text');
@@ -500,16 +532,22 @@ function KeyInspector({ k, pageId }: { k: Key; pageId: string }) {
   const icon = s.icon;
   const kindInfo = KINDS.find(([v]) => v === tileKind)!;
   const statePreset = k.kind === 'action' ? presetForAction(k.onPress) : null;
-  const hasGestures = k.kind !== 'folder' && k.kind !== 'slider';
+  const hasGestures = k.kind !== 'folder' && k.kind !== 'slider' && k.kind !== 'mixer';
   const gesture: Gesture = hasGestures ? gestureState : 'tap';
-  const lookTabs: [LookTab, string][] = [
-    ...(k.kind === 'toggle' ? ([['on', tr('Stato ON')]] as [LookTab, string][]) : []),
-    ['text', tr('Testo')],
-    ['icon', tr('Icona')],
-    ['bg', tr('Sfondo')],
-    ['shape', tr('Forma')],
-  ];
-  const look: LookTab = lookTabs.some(([t]) => t === lookState) ? lookState : 'text';
+  const lookTabs: [LookTab, string][] =
+    k.kind === 'mixer'
+      ? [
+          ['bg', tr('Sfondo')],
+          ['shape', tr('Forma')],
+        ]
+      : [
+          ...(k.kind === 'toggle' ? ([['on', tr('Stato ON')]] as [LookTab, string][]) : []),
+          ['text', tr('Testo')],
+          ['icon', tr('Icona')],
+          ['bg', tr('Sfondo')],
+          ['shape', tr('Forma')],
+        ];
+  const look: LookTab = lookTabs.some(([t]) => t === lookState) ? lookState : lookTabs[0][0];
 
   // «Apri programma»: the key takes the program's real icon (still changeable from the Aspetto tab).
   const launchTarget = k.onPress?.type === 'launch' ? k.onPress.target : '';
@@ -564,7 +602,7 @@ function KeyInspector({ k, pageId }: { k: Key; pageId: string }) {
     s.label.text
       .replace(/\{[a-zA-Z]+\}/g, '')
       .trim()
-      .split('\n')[0] || (timerKey ? 'Timer' : k.kind === 'dynamic' ? tr('Tasto dinamico') : tr('Tasto senza nome'));
+      .split('\n')[0] || (timerKey ? 'Timer' : k.kind === 'action' || k.kind === 'toggle' ? tr('Tasto senza nome') : kindInfo[2]);
 
   return (
     <div className="inspector">
@@ -723,6 +761,7 @@ function KeyInspector({ k, pageId }: { k: Key; pageId: string }) {
               )}
 
               {k.kind === 'slider' && k.slider && <SliderSections k={k} cfg={k.slider} edit={edit} />}
+              {k.kind === 'mixer' && k.mixer && <MixerSections cfg={k.mixer} edit={edit} />}
             </>
           )}
 
@@ -922,12 +961,18 @@ function KeyInspector({ k, pageId }: { k: Key; pageId: string }) {
                 </>
               )}
 
+              {icon.kind !== 'none' && (
+                <button type="button" className="btn" onClick={() => setDesigning(true)}>
+                  {icon.kind === 'image' && icon.design ? tr("Modifica con l'editor di icone…") : tr("Crea con l'editor di icone…")}
+                </button>
+              )}
+
               {icon.kind === 'image' && (
                 <ImagePicker
                   value={icon.value || null}
                   maxSize={512}
                   searchHint={s.label.text}
-                  onChange={(id) => edit((x) => (x.style.icon = { ...x.style.icon, value: id ?? '' }))}
+                  onChange={(id) => edit((x) => (x.style.icon = { kind: 'image', value: id ?? '', scale: x.style.icon.scale }))}
                 />
               )}
 
@@ -974,6 +1019,48 @@ function KeyInspector({ k, pageId }: { k: Key; pageId: string }) {
                   {tr("Se non c'è spazio libero intorno, il tasto viene spostato nel primo punto in cui entra.")}
                 </p>
               </Section>
+              {k.kind !== 'slider' && k.kind !== 'mixer' && (
+                <Section title={tr('Animazione quando lo premi')}>
+                  <div className="anim-grid">
+                    {PRESS_ANIMS.map(([v, label]) => (
+                      <button
+                        key={v}
+                        type="button"
+                        className={`key anim-${v} anim-demo${(s.pressAnim ?? 'scale') === v ? ' on' : ''}`}
+                        style={{ ['--key-glow' as string]: s.bg.color, backgroundColor: s.bg.color }}
+                        onPointerDown={(e) => {
+                          e.currentTarget.classList.add('pressed');
+                          pressEffect(e.currentTarget, v, e.clientX, e.clientY);
+                        }}
+                        onPointerUp={(e) => {
+                          e.currentTarget.classList.remove('pressed');
+                          if (v === 'bounce') flash(e.currentTarget, 'bounce-out');
+                        }}
+                        onPointerLeave={(e) => e.currentTarget.classList.remove('pressed')}
+                        onClick={() => edit((x) => (v === 'scale' ? delete x.style.pressAnim : (x.style.pressAnim = v)))}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() =>
+                      updateProfile((p) => {
+                        const pg = p.pages.find((x) => x.id === pageId);
+                        for (const key of pg?.keys ?? []) {
+                          if (s.pressAnim && s.pressAnim !== 'scale') key.style.pressAnim = s.pressAnim;
+                          else delete key.style.pressAnim;
+                        }
+                      })
+                    }
+                  >
+                    {tr('Usa questa animazione per tutti i tasti della pagina')}
+                  </button>
+                  <p className="muted small hint">{tr('Tocca un riquadro per provarlo e sceglierlo.')}</p>
+                </Section>
+              )}
               <Section title={tr('Angoli')}>
                 <Toggle
                   label={tr('Angoli propri')}
@@ -993,6 +1080,24 @@ function KeyInspector({ k, pageId }: { k: Key; pageId: string }) {
             </>
           )}
         </>
+      )}
+
+      {designing && (
+        <IconEditor
+          initial={
+            icon.design ??
+            (() => {
+              const d = defaultDesign({ bg: s.bg.color, glyph: icon.kind === 'lucide' ? icon.value : undefined });
+              if (icon.kind === 'emoji' && icon.value) d.glyph = { ...d.glyph, kind: 'emoji', value: icon.value };
+              return d;
+            })()
+          }
+          onClose={() => setDesigning(false)}
+          onSave={(id, design) => {
+            edit((x) => (x.style.icon = { kind: 'image', value: id, scale: x.style.icon.scale, design }));
+            setDesigning(false);
+          }}
+        />
       )}
 
       {pickingIcon && (

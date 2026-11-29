@@ -82,7 +82,7 @@ internal static class CoreAudio
                 return ((float Volume, bool Muted)?)(v, m);
             });
         }
-        catch { return null; }
+        catch (Exception ex) { LogFailure(flow == eCapture ? "mic" : "out", ex); return null; }
     }
 
     // ---- A specific device (slider keys) --------------------------------------------------------
@@ -99,7 +99,7 @@ internal static class CoreAudio
                 return ((float Volume, bool Muted)?)(v, m);
             }, id);
         }
-        catch { return null; }
+        catch (Exception ex) { LogFailure("dev", ex); return null; }
     }
 
     public static void SetDeviceVolume(string id, float level) => WithEndpoint(eRender, vol =>
@@ -117,32 +117,37 @@ internal static class CoreAudio
         return !muted;
     }, id);
 
-    private static T WithEndpoint<T>(int flow, Func<IAudioEndpointVolume, T> fn, string? deviceId = null)
+    private static T WithEndpoint<T>(int flow, Func<IAudioEndpointVolume, T> fn, string? deviceId = null) =>
+        WithDevice(flow, fn, deviceId);
+
+    private static T WithDevice<I, T>(int flow, Func<I, T> fn, string? deviceId = null) where I : class
     {
-        var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+        var enumerator = Create<IMMDeviceEnumerator>(ClsidEnumerator);
         try
         {
             int hr;
             IMMDevice device;
             if (deviceId is not null)
             {
-                hr = enumerator.GetDevice(deviceId, out device);
+                hr = enumerator.GetDevice(deviceId, out var p);
+                device = hr == 0 ? Wrap<IMMDevice>(p) : null!;
                 if (hr != 0) throw new ActionException(L.T("Dispositivo audio non trovato (scollegato?)"));
             }
             else
             {
-                hr = enumerator.GetDefaultAudioEndpoint(flow, flow == eCapture ? eCommunications : eMultimedia, out device);
-                if (hr != 0 && flow == eCapture) hr = enumerator.GetDefaultAudioEndpoint(flow, eConsole, out device);
+                hr = enumerator.GetDefaultAudioEndpoint(flow, flow == eCapture ? eCommunications : eMultimedia, out var p);
+                if (hr != 0 && flow == eCapture) hr = enumerator.GetDefaultAudioEndpoint(flow, eConsole, out p);
+                device = hr == 0 ? Wrap<IMMDevice>(p) : null!;
             }
             if (hr != 0)
                 throw new ActionException(flow == eCapture ? L.T("Nessun microfono trovato") : L.T("Nessun dispositivo audio di uscita trovato"));
             try
             {
-                var iid = typeof(IAudioEndpointVolume).GUID;
+                var iid = typeof(I).GUID;
                 Check(device.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out var obj));
-                var vol = (IAudioEndpointVolume)obj;
-                try { return fn(vol); }
-                finally { Marshal.ReleaseComObject(vol); }
+                var iface = Wrap<I>(obj);
+                try { return fn(iface); }
+                finally { Marshal.ReleaseComObject(iface); }
             }
             finally { Marshal.ReleaseComObject(device); }
         }
@@ -158,22 +163,25 @@ internal static class CoreAudio
     private static List<AudioDevice> ListDevices(int flow)
     {
         var list = new List<AudioDevice>();
-        var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+        var enumerator = Create<IMMDeviceEnumerator>(ClsidEnumerator);
         try
         {
             string? defaultId = null;
-            if (enumerator.GetDefaultAudioEndpoint(flow, flow == eCapture ? eCommunications : eMultimedia, out var def) == 0)
+            if (enumerator.GetDefaultAudioEndpoint(flow, flow == eCapture ? eCommunications : eMultimedia, out var defPtr) == 0)
             {
+                var def = Wrap<IMMDevice>(defPtr);
                 def.GetId(out defaultId);
                 Marshal.ReleaseComObject(def);
             }
-            Check(enumerator.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE, out var coll));
+            Check(enumerator.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE, out var collPtr));
+            var coll = Wrap<IMMDeviceCollection>(collPtr);
             try
             {
                 Check(coll.GetCount(out var n));
                 for (uint i = 0; i < n; i++)
                 {
-                    if (coll.Item(i, out var dev) != 0) continue;
+                    if (coll.Item(i, out var devPtr) != 0) continue;
+                    var dev = Wrap<IMMDevice>(devPtr);
                     try
                     {
                         dev.GetId(out var id);
@@ -193,7 +201,7 @@ internal static class CoreAudio
     /// <summary>Makes a device the default output for all roles (console, multimedia, communications).</summary>
     public static void SetDefaultOutput(string id)
     {
-        var policy = (IPolicyConfig)new PolicyConfigClient();
+        var policy = Create<IPolicyConfig>(ClsidPolicyConfig);
         try
         {
             foreach (var role in new[] { eConsole, eMultimedia, eCommunications })
@@ -204,7 +212,8 @@ internal static class CoreAudio
 
     private static string? FriendlyName(IMMDevice dev)
     {
-        if (dev.OpenPropertyStore(0 /* STGM_READ */, out var store) != 0) return null;
+        if (dev.OpenPropertyStore(0 /* STGM_READ */, out var storePtr) != 0) return null;
+        var store = Wrap<IPropertyStore>(storePtr);
         try
         {
             var key = new PROPERTYKEY { fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 };
@@ -246,20 +255,26 @@ internal static class CoreAudio
     }
 
     /// <summary>Runs fn on every audio session of every active output device.</summary>
-    private static void ForEachSession(Action<string, ISimpleAudioVolume> fn)
+    private static void ForEachSession(Action<string, ISimpleAudioVolume> fn) =>
+        ForEachSessionRaw((name, ctl) => { if (ctl is ISimpleAudioVolume vol) fn(name, vol); });
+
+    /// <summary>Like ForEachSession, with the raw session control object (it also implements the level meter).</summary>
+    private static void ForEachSessionRaw(Action<string, object> fn)
     {
         lock (Gate)
         {
-            var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+            var enumerator = Create<IMMDeviceEnumerator>(ClsidEnumerator);
             try
             {
-                Check(enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, out var coll));
+                Check(enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, out var collPtr));
+                var coll = Wrap<IMMDeviceCollection>(collPtr);
                 try
                 {
                     Check(coll.GetCount(out var n));
                     for (uint i = 0; i < n; i++)
                     {
-                        if (coll.Item(i, out var dev) != 0) continue;
+                        if (coll.Item(i, out var devPtr) != 0) continue;
+                        var dev = Wrap<IMMDevice>(devPtr);
                         try { ForEachSessionOf(dev, fn); }
                         finally { Marshal.ReleaseComObject(dev); }
                     }
@@ -270,27 +285,29 @@ internal static class CoreAudio
         }
     }
 
-    private static void ForEachSessionOf(IMMDevice dev, Action<string, ISimpleAudioVolume> fn)
+    private static void ForEachSessionOf(IMMDevice dev, Action<string, object> fn)
     {
         var iid = typeof(IAudioSessionManager2).GUID;
         if (dev.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out var obj) != 0) return;
-        var mgr = (IAudioSessionManager2)obj;
+        var mgr = Wrap<IAudioSessionManager2>(obj);
         try
         {
-            if (mgr.GetSessionEnumerator(out var sessions) != 0) return;
+            if (mgr.GetSessionEnumerator(out var sessionsPtr) != 0) return;
+            var sessions = Wrap<IAudioSessionEnumerator>(sessionsPtr);
             try
             {
                 sessions.GetCount(out var count);
                 for (var i = 0; i < count; i++)
                 {
-                    if (sessions.GetSession(i, out var ctlObj) != 0) continue;
+                    if (sessions.GetSession(i, out var ctlPtr) != 0) continue;
+                    var ctlObj = Wrap<object>(ctlPtr);
                     try
                     {
                         if (ctlObj is not IAudioSessionControl2 ctl) continue;
                         if (ctl.GetProcessId(out var pid) != 0 || pid == 0) continue;
                         var name = ProcessName(pid);
                         if (name.Length == 0) continue;
-                        if (ctlObj is ISimpleAudioVolume vol) fn(name, vol);
+                        fn(name, ctlObj);
                     }
                     finally { Marshal.ReleaseComObject(ctlObj); }
                 }
@@ -309,21 +326,27 @@ internal static class CoreAudio
     }
 
     /// <summary>delta = volume change; mute: null = no change, true/false = set, toggle = flip.</summary>
-    public static (float Volume, bool Muted) ChangeApp(string app, float? delta = null, float? set = null, bool toggleMute = false)
+    public static (float Volume, bool Muted) ChangeApp(string app, float? delta = null, float? set = null, bool toggleMute = false) =>
+        TryChangeApp(app, delta, set, toggleMute)
+        ?? throw new ActionException(L.F("«{0}» non sta riproducendo audio (apri l'app e avvia un suono)", app));
+
+    /// <summary>Like ChangeApp, but null when the app has no audio session. setMute forces the mute state.</summary>
+    public static (float Volume, bool Muted)? TryChangeApp(string app, float? delta = null, float? set = null, bool toggleMute = false,
+        bool? setMute = null)
     {
         var target = NormalizeApp(app);
         if (target.Length == 0) throw new ActionException(L.T("Nessuna app configurata"));
         var found = false;
         float vOut = 0;
         bool mOut = false;
-        bool? muteTo = null;
+        bool? muteTo = setMute;
         ForEachSession((name, vol) =>
         {
             if (name != target) return;
             var ctx = Guid.Empty;
             vol.GetMasterVolume(out var v);
             vol.GetMute(out var m);
-            if (toggleMute)
+            if (toggleMute || setMute is not null)
             {
                 muteTo ??= !m; // all sessions of the app follow the first one
                 vol.SetMute(muteTo.Value, ref ctx);
@@ -333,14 +356,13 @@ internal static class CoreAudio
             {
                 v = Math.Clamp(set ?? v + delta!.Value, 0f, 1f);
                 vol.SetMasterVolume(v, ref ctx);
-                if (m && (delta > 0 || set > 0)) { vol.SetMute(false, ref ctx); m = false; }
+                if (m && setMute is null && (delta > 0 || set > 0)) { vol.SetMute(false, ref ctx); m = false; }
             }
             found = true;
             vOut = v;
             mOut = m;
         });
-        if (!found) throw new ActionException(L.F("«{0}» non sta riproducendo audio (apri l'app e avvia un suono)", app));
-        return (vOut, mOut);
+        return found ? (vOut, mOut) : null;
     }
 
     /// <summary>Volume/mute of the given apps (normalized names) that have a session.</summary>
@@ -358,8 +380,21 @@ internal static class CoreAudio
                 res[name] = (v, m);
             });
         }
-        catch { }
+        catch (Exception ex) { LogFailure("apps", ex); }
         return res;
+    }
+
+    private static readonly Dictionary<string, DateTime> LastFailure = new();
+
+    /// <summary>Logs a swallowed Core Audio error (at most every 10 minutes per kind), so failures show up in padnook.log.</summary>
+    private static void LogFailure(string kind, Exception ex)
+    {
+        lock (LastFailure)
+        {
+            if (LastFailure.TryGetValue(kind, out var at) && DateTime.UtcNow - at < TimeSpan.FromMinutes(10)) return;
+            LastFailure[kind] = DateTime.UtcNow;
+        }
+        PadNook.Core.Log.Error($"Core Audio ({kind}) failed on thread {Environment.CurrentManagedThreadId} [{Thread.CurrentThread.GetApartmentState()}]", ex);
     }
 
     private static void Check(int hr)
@@ -386,32 +421,53 @@ internal static class CoreAudio
         [FieldOffset(8)] public IntPtr p;
     }
 
-    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-    private class MMDeviceEnumeratorComObject { }
+    private static readonly Guid ClsidEnumerator = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
+    private static readonly Guid ClsidPolicyConfig = new("870af99c-171d-4f9e-af0d-e63df40c2bc9");
+    private static readonly Guid IidIUnknown = new("00000000-0000-0000-C000-000000000046");
 
-    [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")]
-    private class PolicyConfigClient { }
+    [DllImport("ole32.dll")]
+    private static extern int CoCreateInstance(ref Guid clsid, IntPtr outer, int clsCtx, ref Guid iid, out IntPtr obj);
+
+    // Every COM object here gets its OWN wrapper (GetUniqueObjectForIUnknown), never the runtime's shared
+    // one. NAudio (soundboard) creates the same Windows objects with its own classes: with shared
+    // wrappers, `new X()` returned NAudio's wrapper and failed with InvalidCastException (all audio
+    // readings and sliders broke as soon as the soundboard had touched Core Audio), and releasing a
+    // shared wrapper here could also break NAudio's objects.
+
+    private static T Create<T>(Guid clsid) where T : class
+    {
+        var iid = IidIUnknown;
+        Check(CoCreateInstance(ref clsid, IntPtr.Zero, CLSCTX_ALL, ref iid, out var p));
+        return Wrap<T>(p);
+    }
+
+    /// <summary>Unique wrapper for a COM pointer we own (the pointer's reference is handed to the wrapper).</summary>
+    private static T Wrap<T>(IntPtr p) where T : class
+    {
+        try { return (T)Marshal.GetUniqueObjectForIUnknown(p); }
+        finally { Marshal.Release(p); }
+    }
 
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDeviceEnumerator
     {
-        [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices);
-        [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice endpoint);
-        [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
+        [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+        [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IntPtr endpoint);
+        [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IntPtr device);
     }
 
     [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDeviceCollection
     {
         [PreserveSig] int GetCount(out uint count);
-        [PreserveSig] int Item(uint index, out IMMDevice device);
+        [PreserveSig] int Item(uint index, out IntPtr device);
     }
 
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDevice
     {
-        [PreserveSig] int Activate(ref Guid iid, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object iface);
-        [PreserveSig] int OpenPropertyStore(int access, out IPropertyStore store);
+        [PreserveSig] int Activate(ref Guid iid, int clsCtx, IntPtr activationParams, out IntPtr iface);
+        [PreserveSig] int OpenPropertyStore(int access, out IntPtr store);
         [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
         [PreserveSig] int GetState(out int state);
     }
@@ -447,14 +503,14 @@ internal static class CoreAudio
     {
         [PreserveSig] int GetAudioSessionControl(IntPtr sessionGuid, int flags, out IntPtr control);
         [PreserveSig] int GetSimpleAudioVolume(IntPtr sessionGuid, int flags, out IntPtr volume);
-        [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator sessions);
+        [PreserveSig] int GetSessionEnumerator(out IntPtr sessions);
     }
 
     [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IAudioSessionEnumerator
     {
         [PreserveSig] int GetCount(out int count);
-        [PreserveSig] int GetSession(int index, [MarshalAs(UnmanagedType.IUnknown)] out object session);
+        [PreserveSig] int GetSession(int index, out IntPtr session);
     }
 
     [ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

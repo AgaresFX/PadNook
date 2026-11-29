@@ -118,22 +118,18 @@ export function setKeyKind(pageId: string, keyId: string, kind: Key['kind']) {
       removePages(p, ids);
       delete key.folderPageId;
     }
-    if (key.kind === 'toggle' && key.toggle) {
-      if (kind === 'action' || kind === 'dynamic') key.onPress = key.toggle.onAction;
-      delete key.toggle;
-    }
-
+    delete key.toggle;
     delete key.live;
     delete key.slider;
-    // A new type starts with a clean look (text, icon, colors): nothing carries over from the old type.
+    delete key.mixer;
+    // A new type starts clean: no look (text, icon, colors) and no actions carry over from the old
+    // type, so a forgotten press/long-press/double-tap action can't fire by surprise on the new key.
     key.style = defaultKeyStyle();
-    if (kind === 'slider' || kind === 'folder') {
-      key.onPress = null;
-      key.onLongPress = null;
-      delete key.longPressMs;
-      delete key.onDoubleTap;
-      delete key.doubleTapMs;
-    }
+    key.onPress = null;
+    key.onLongPress = null;
+    delete key.longPressMs;
+    delete key.onDoubleTap;
+    delete key.doubleTapMs;
 
     if (kind === 'slider') {
       key.kind = 'slider';
@@ -141,9 +137,12 @@ export function setKeyKind(pageId: string, keyId: string, kind: Key['kind']) {
       const d = sliderDefaults(key.slider);
       key.style.label.text = d.label;
       key.style.icon = { kind: 'lucide', value: d.icon, color: '#ffffff' };
+    } else if (kind === 'mixer') {
+      key.kind = 'mixer';
+      key.mixer = { channels: [{ target: 'vol' }, { target: 'app', app: 'spotify' }, { target: 'app', app: 'discord', color: '#8b5cf6' }] };
+      key.style.label.text = '';
     } else if (kind === 'toggle') {
-      key.toggle = { onAction: key.onPress, offAction: null, sameAction: true, onStyle: { bgColor: '#1f7a4a' } };
-      key.onPress = null;
+      key.toggle = { onAction: null, offAction: null, sameAction: true, onStyle: { bgColor: '#1f7a4a' } };
       key.kind = 'toggle';
     } else if (kind === 'action') {
       key.kind = 'action';

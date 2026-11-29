@@ -1,11 +1,24 @@
+import { tr } from '../i18n';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { pressKey, sendSlider, tapSlider } from '../net/client';
 import { useDeck } from '../state/store';
-import type { Cell, Key, KeyStyle, Layout, LiveValue } from '../types';
+import type { Cell, Key, KeyStyle, Layout, LiveValue, PressAnim } from '../types';
 import type { Placement } from '../lib/layout';
 import { imageUrl } from '../lib/images';
 import { LucideGlyph } from '../lib/lucide';
-import { liveStyle, resolveLive, sliderHasMute, sliderSource, sliderStyle, sliderVertical, tickPhase, ticks, useNow } from '../lib/live';
+import { MixerBars } from './MixerView';
+import {
+  fillRefs,
+  liveStyle,
+  resolveLive,
+  sliderHasMute,
+  sliderSource,
+  sliderStyle,
+  sliderVertical,
+  tickPhase,
+  ticks,
+  useNow,
+} from '../lib/live';
 
 interface Props {
   p: Placement;
@@ -24,8 +37,42 @@ interface Props {
 }
 
 const DRAG_THRESHOLD = 8;
+const SEP = String.fromCharCode(1);
 
-function flash(el: HTMLElement, cls: string) {
+/** Press animations that need more than the .pressed class: a ripple from the finger, a pulse ring. */
+/** Sources referenced as {var:NAME} / {counter:NAME} / {timer:NAME} in a key's texts. */
+function keyRefs(k: Key): string[] {
+  const texts = [k.style.label.text, k.toggle?.onStyle.labelText ?? '', ...(k.live?.rules.map((r) => r.style.labelText ?? '') ?? [])].join(
+    ' ',
+  );
+  if (!texts.includes(':')) return [];
+  return [...new Set([...texts.matchAll(/\{(var|counter|timer):([^}]+)\}/g)].map((m) => `${m[1]}:${m[2].trim()}`))];
+}
+
+/** Action / toggle keys without any action (editor hint). */
+function doesNothing(k: Key): boolean {
+  if (k.kind === 'action') return !k.onPress && !k.onLongPress && !k.onDoubleTap;
+  // A toggle in a group or with links is useful even without actions (it shows a state).
+  if (k.kind === 'toggle')
+    return !k.toggle?.onAction && !k.toggle?.offAction && !k.onLongPress && !k.toggle?.group?.trim() && !k.toggle?.links?.length;
+  return false;
+}
+
+export function pressEffect(el: HTMLElement, anim: PressAnim | undefined, x: number, y: number) {
+  if (anim === 'pulse') flash(el, 'pulse-go');
+  if (anim !== 'ripple') return;
+  const r = el.getBoundingClientRect();
+  const size = Math.hypot(r.width, r.height) * 2;
+  const dot = document.createElement('span');
+  dot.className = 'key-ripple';
+  dot.style.width = dot.style.height = `${size}px`;
+  dot.style.left = `${x - r.left - size / 2}px`;
+  dot.style.top = `${y - r.top - size / 2}px`;
+  el.appendChild(dot);
+  window.setTimeout(() => dot.remove(), 650);
+}
+
+export function flash(el: HTMLElement, cls: string) {
   el.classList.remove(cls);
   void el.offsetWidth; // restart the animation
   el.classList.add(cls);
@@ -87,8 +134,12 @@ export function KeyView({ p, pageId, layout, cellW, cellH, editing, selected, dr
     else drag?.cancel();
   };
   const hasLong = !!key.onLongPress && !editing;
-  const hasDouble = !!key.onDoubleTap && !editing && key.kind !== 'folder' && key.kind !== 'slider';
+  const hasDouble = !!key.onDoubleTap && !editing && key.kind !== 'folder' && key.kind !== 'slider' && key.kind !== 'mixer';
   const toggleOn = useDeck((st) => key.kind === 'toggle' && !!st.toggles[key.id]);
+  // {var:…} {counter:…} {timer:…} in the key's texts: subscribe only to those values (joined as one string).
+  const refs = keyRefs(key);
+  const refJoined = useDeck((st) => (refs.length ? refs.map((r) => st.live[r]?.text ?? '—').join(SEP) : ''));
+  const refValues = refs.length ? Object.fromEntries(refs.map((r, i) => [r, { text: refJoined.split(SEP)[i] }])) : null;
   const liveCfg = key.kind === 'dynamic' ? key.live : undefined;
   const liveSrc = useDeck((st) => (liveCfg && liveCfg.source !== 'clock' ? st.live[liveCfg.source] : undefined));
   const liveMap = liveCfg && liveSrc ? { [liveCfg.source]: liveSrc } : {};
@@ -111,6 +162,7 @@ export function KeyView({ p, pageId, layout, cellW, cellH, editing, selected, dr
       /* ignore */
     }
     el.classList.add('pressed');
+    pressEffect(el, key.style.pressAnim, e.clientX, e.clientY);
 
     // Second touch while a single tap is waiting: it is a double tap.
     if (hasDouble && state.current.tapTimer) {
@@ -145,6 +197,7 @@ export function KeyView({ p, pageId, layout, cellW, cellH, editing, selected, dr
     state.current.pointer = -1;
     const el = e.currentTarget;
     el.classList.remove('pressed', 'long');
+    if (key.style.pressAnim === 'bounce') flash(el, 'bounce-out');
     if (!hasLong && !hasDouble) return;
     clearTimeout(state.current.timer);
     if (state.current.consumed || !commit || state.current.longFired) return;
@@ -274,16 +327,41 @@ export function KeyView({ p, pageId, layout, cellW, cellH, editing, selected, dr
     );
   }
 
-  const s = keyStyleFor(key, toggleOn, liveSrc, now);
+  if (key.kind === 'mixer') {
+    return (
+      <div
+        className={`key mixer${selected ? ' selected' : ''}${editing ? ' editing' : ''}`}
+        style={{
+          gridRow: `${p.r + 1} / span ${p.h}`,
+          gridColumn: `${p.c + 1} / span ${p.w}`,
+          borderRadius: key.style.cornerRadius ?? layout.cornerRadius,
+          backgroundColor: key.style.bg.color,
+          backgroundImage: key.style.bg.imageId ? `url(${imageUrl(key.style.bg.imageId)})` : undefined,
+        }}
+        onPointerDown={editing ? onPointerDown : undefined}
+        onPointerMove={editing ? editMove : undefined}
+        onPointerUp={editing ? (e) => end(e, true) : undefined}
+        onPointerCancel={editing ? (e) => end(e, false) : undefined}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        <MixerBars k={key} pageId={pageId} height={height} interactive={!editing} />
+      </div>
+    );
+  }
+
+  const s0 = keyStyleFor(key, toggleOn, liveSrc, now);
+  const s = refValues ? { ...s0, label: { ...s0.label, text: fillRefs(s0.label.text, refValues) } } : s0;
   return (
     <div
-      className={`key${selected ? ' selected' : ''}${editing ? ' editing' : ''}${toggleOn ? ' toggle-on' : ''}${liveCfg ? ' live' : ''}`}
+      className={`key anim-${key.style.pressAnim ?? 'scale'}${selected ? ' selected' : ''}${editing ? ' editing' : ''}${toggleOn ? ' toggle-on' : ''}${liveCfg ? ' live' : ''}${editing && doesNothing(key) ? ' no-action' : ''}${s.bg.url ? ' has-cover' : ''}`}
+      title={editing && doesNothing(key) ? tr('Questo tasto non fa ancora niente: scegli un’azione') : undefined}
       style={{
+        ['--key-glow' as string]: s.bg.color,
         gridRow: `${p.r + 1} / span ${p.h}`,
         gridColumn: `${p.c + 1} / span ${p.w}`,
         borderRadius: s.cornerRadius ?? layout.cornerRadius,
         backgroundColor: s.bg.color,
-        backgroundImage: s.bg.imageId ? `url(${imageUrl(s.bg.imageId)})` : undefined,
+        backgroundImage: s.bg.url ? `url(${s.bg.url})` : s.bg.imageId ? `url(${imageUrl(s.bg.imageId)})` : undefined,
       }}
       onPointerDown={onPointerDown}
       onPointerMove={editing ? editMove : undefined}
@@ -433,6 +511,22 @@ export function KeyPreview({ k, size = 72, radius = 16 }: { k: Key; size?: numbe
   const h = size * k.span.h;
   const scale = Math.min(1, size / Math.max(w, h));
   const level = sliderSrc?.value ?? 0;
+  if (k.kind === 'mixer') {
+    return (
+      <div
+        className="key key-preview mixer"
+        style={{
+          width: w * scale,
+          height: h * scale,
+          borderRadius: Math.min(s.cornerRadius ?? radius, 22),
+          backgroundColor: s.bg.color,
+          backgroundImage: s.bg.url ? `url(${s.bg.url})` : s.bg.imageId ? `url(${imageUrl(s.bg.imageId)})` : undefined,
+        }}
+      >
+        <MixerBars k={k} pageId="" height={h * scale} interactive={false} />
+      </div>
+    );
+  }
   return (
     <div
       className={`key key-preview${k.kind === 'slider' ? ` slider${sliderVertical(k.slider, k.span.w, k.span.h) ? ' vertical' : ''}` : ''}`}
@@ -441,7 +535,7 @@ export function KeyPreview({ k, size = 72, radius = 16 }: { k: Key; size?: numbe
         height: h * scale,
         borderRadius: Math.min(s.cornerRadius ?? radius, 22),
         backgroundColor: s.bg.color,
-        backgroundImage: s.bg.imageId ? `url(${imageUrl(s.bg.imageId)})` : undefined,
+        backgroundImage: s.bg.url ? `url(${s.bg.url})` : s.bg.imageId ? `url(${imageUrl(s.bg.imageId)})` : undefined,
       }}
     >
       {k.kind === 'slider' && (

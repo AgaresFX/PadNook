@@ -23,6 +23,9 @@ public sealed class LiveService : IDisposable
     public LiveStateStore State { get; }
     public WeatherService Weather { get; }
 
+    /// <summary>App volumes set while the app had no audio session (applied when it opens one).</summary>
+    public AppVolumeMemory AppVolumes { get; }
+
     /// <summary>Changed values (key -> value), batched.</summary>
     public event Action<JsonObject>? Changed;
 
@@ -36,6 +39,7 @@ public sealed class LiveService : IDisposable
     {
         _hasClients = hasClients;
         State = new LiveStateStore(paths, this);
+        AppVolumes = new AppVolumeMemory(paths);
         Weather = new WeatherService(this);
         config.ProfilesChanged += () => Rescan(config);
         Rescan(config);
@@ -45,6 +49,7 @@ public sealed class LiveService : IDisposable
     {
         _ = Task.Run(() => SlowLoopAsync(_cts.Token));
         _ = Task.Run(() => ForegroundLoopAsync(_cts.Token));
+        _ = Task.Run(() => PendingAppVolumeLoopAsync(_cts.Token));
         State.PublishAll();
     }
 
@@ -70,6 +75,12 @@ public sealed class LiveService : IDisposable
             foreach (var (k, v) in _values) o[k] = v.Value.DeepClone();
             return o;
         }
+    }
+
+    /// <summary>Current value of a source (a copy), or null.</summary>
+    public JsonObject? Get(string key)
+    {
+        lock (_gate) return _values.TryGetValue(key, out var v) ? (JsonObject)v.Value.DeepClone() : null;
     }
 
     public void Publish(string key, JsonObject value) => PublishMany([(key, value)]);
@@ -138,6 +149,9 @@ public sealed class LiveService : IDisposable
             case JsonObject o:
                 if (o["live"] is JsonObject live && J.Str(live["source"]) is { Length: > 0 } src) set.Add(src);
                 if (o["slider"] is JsonObject slider && SliderControl.SourceOf(slider) is { } ss) set.Add(ss);
+                if (o["mixer"]?["channels"] is JsonArray channels)
+                    foreach (var ch in channels.OfType<JsonObject>())
+                        if (SliderControl.SourceOf(ch) is { } cs) set.Add(cs);
                 foreach (var (_, child) in o) Walk(child, set);
                 break;
             case JsonArray a:
@@ -166,39 +180,118 @@ public sealed class LiveService : IDisposable
 
     private void PollSystem()
     {
-        var items = new List<(string, JsonObject)>();
+        // CPU/RAM never block: published right away, whatever the audio stack is doing.
         var cpu = SystemStats.Cpu();
-        items.Add(("cpu", V($"{cpu:0}%", cpu)));
         var (ramPct, used, total) = SystemStats.Ram();
-        items.Add(("ram", V($"{ramPct:0}%", ramPct, sub: $"{used:0.0}/{total:0} GB")));
+        PublishMany([("cpu", V($"{cpu:0}%", cpu)), ("ram", V($"{ramPct:0}%", ramPct, sub: $"{used:0.0}/{total:0} GB"))]);
 
-        items.Add(("vol", CoreAudio.GetMasterState() is { } master ? VolumeValue(master) : V("—", sub: L.T("nessuna uscita audio"))));
-        var micState = CoreAudio.GetMicState();
-        var mic = micState?.Muted;
-        items.Add(("mic", mic is null ? V(L.T("Nessun mic"), state: false) : V(mic.Value ? L.T("Muto") : L.T("Attivo"), state: mic.Value)));
-
+        // Each audio reading runs on its own: Windows audio calls can fail or hang for a long time
+        // (device being switched, driver busy...). Before, one stuck/failed call left ALL the volume
+        // keys empty until it recovered; now only that reading waits, the others keep updating.
         var refs = Referenced;
-        if (refs.Contains("micvol")) items.Add(("micvol", micState is { } ms ? VolumeValue(ms) : V(L.T("Nessun mic"), sub: L.T("nessun microfono"))));
-        if (refs.Contains("brightness") && ++_brightnessTick % 5 == 1) PollBrightness(items);
-        foreach (var r in refs.Where(r => r.StartsWith("devvol:", StringComparison.Ordinal)))
-            items.Add((r, SliderControl.DeviceValue(r[7..])));
-        if (refs.Contains("audio.out"))
+        Guarded("vol", () => [("vol", CoreAudio.GetMasterState() is { } master ? VolumeValue(master) : V("—", sub: L.T("nessuna uscita audio")))]);
+        Guarded("mic", () =>
         {
-            var dev = CoreAudio.DefaultOutput();
-            items.Add(("audio.out", V(dev?.Name ?? "—")));
-        }
+            var micState = CoreAudio.GetMicState();
+            var mic = micState?.Muted;
+            var list = new List<(string, JsonObject)>
+            {
+                ("mic", mic is null ? V(L.T("Nessun mic"), state: false) : V(mic.Value ? L.T("Muto") : L.T("Attivo"), state: mic.Value)),
+            };
+            if (refs.Contains("micvol")) list.Add(("micvol", micState is { } ms ? VolumeValue(ms) : V(L.T("Nessun mic"), sub: L.T("nessun microfono"))));
+            return list;
+        });
+        if (refs.Contains("brightness") && ++_brightnessTick % 5 == 1)
+            Guarded("brightness", () => { var l = new List<(string, JsonObject)>(); PollBrightness(l); return l; });
+        foreach (var r in refs.Where(r => r.StartsWith("devvol:", StringComparison.Ordinal)))
+            Guarded(r, () => [(r, SliderControl.DeviceValue(r[7..]))]);
+        if (refs.Contains("audio.out"))
+            Guarded("audio.out", () => [("audio.out", V(CoreAudio.DefaultOutput()?.Name ?? "—"))]);
 
         var apps = refs.Where(r => r.StartsWith("appvol:", StringComparison.Ordinal))
             .Select(r => r[7..]).ToHashSet(StringComparer.Ordinal);
         if (apps.Count > 0)
-        {
-            var states = CoreAudio.GetAppStates(apps.Select(CoreAudio.NormalizeApp).ToHashSet());
-            foreach (var app in apps)
+            Guarded("appvol", () =>
             {
-                items.Add(($"appvol:{app}", states.TryGetValue(CoreAudio.NormalizeApp(app), out var st) ? VolumeValue(st) : AppIdleValue));
+                var list = new List<(string, JsonObject)>();
+                var states = CoreAudio.GetAppStates(apps.Select(CoreAudio.NormalizeApp).ToHashSet());
+                foreach (var app in apps)
+                {
+                    var key = CoreAudio.NormalizeApp(app);
+                    if (!states.TryGetValue(key, out var st)) { list.Add(($"appvol:{app}", AppVolumes.IdleValue(app))); continue; }
+                    if (AppVolumes.Observe(key, st) is { } want) st = ApplyPending(key, want) ?? st;
+                    list.Add(($"appvol:{app}", VolumeValue(st)));
+                }
+                return list;
+            });
+    }
+
+    private readonly HashSet<string> _inFlight = new();
+    private readonly Dictionary<string, DateTime> _lastProblemLog = new();
+
+    /// <summary>
+    /// Runs one live reading on a pool thread and publishes its values when done. A reading still
+    /// running from a previous tick is not started again (a hung Windows call doesn't pile up
+    /// threads); slow or failing readings are logged (at most once a minute each) to find the culprit.
+    /// </summary>
+    private void Guarded(string name, Func<List<(string, JsonObject)>> read)
+    {
+        lock (_inFlight)
+            if (!_inFlight.Add(name)) return;
+        _ = Task.Run(() =>
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                var items = read();
+                if (sw.ElapsedMilliseconds > 1500) LogProblem(name, $"Live reading '{name}' took {sw.ElapsedMilliseconds} ms");
+                PublishMany(items);
             }
+            catch (Exception ex) { LogProblem(name, $"Live reading '{name}' failed: {ex.Message}"); }
+            finally { lock (_inFlight) _inFlight.Remove(name); }
+        });
+    }
+
+    private void LogProblem(string name, string message)
+    {
+        lock (_lastProblemLog)
+        {
+            if (_lastProblemLog.TryGetValue(name, out var at) && DateTime.UtcNow - at < TimeSpan.FromMinutes(1)) return;
+            _lastProblemLog[name] = DateTime.UtcNow;
         }
-        PublishMany(items);
+        Log.Info(message);
+    }
+
+    /// <summary>
+    /// Watches for apps with a pending volume (set while closed) and applies it as soon as their audio
+    /// session appears. Runs even with no device connected; polls fast only while something is pending,
+    /// so the app plays at most a fraction of a second at its old volume.
+    /// </summary>
+    private async Task PendingAppVolumeLoopAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try { await Task.Delay(AppVolumes.HasPending ? 150 : 1000, ct); }
+            catch (OperationCanceledException) { return; }
+            try
+            {
+                if (!AppVolumes.HasPending) continue;
+                var states = CoreAudio.GetAppStates(AppVolumes.PendingApps());
+                foreach (var (key, st) in states)
+                    if (AppVolumes.Observe(key, st) is { } want && ApplyPending(key, want) is { } now)
+                        foreach (var r in Referenced.Where(r => r.StartsWith("appvol:", StringComparison.Ordinal)
+                                     && CoreAudio.NormalizeApp(r[7..]) == key))
+                            Publish(r, VolumeValue(now));
+            }
+            catch (Exception ex) { Log.Error("Pending app volume failed", ex); }
+        }
+    }
+
+    private static (float Volume, bool Muted)? ApplyPending(string key, (float Volume, bool Muted) want)
+    {
+        var now = CoreAudio.TryChangeApp(key, set: want.Volume, setMute: want.Muted);
+        if (now is not null) Log.Info($"Applied saved volume {Math.Round(want.Volume * 100)}% to {key}");
+        return now;
     }
 
     public static JsonObject VolumeValue((float Volume, bool Muted) s)

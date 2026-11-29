@@ -19,6 +19,7 @@ import { LightroomSection } from './LightroomEditor';
 import { DiscordSection } from './DiscordEditor';
 import { ColorField, OverrideBadge, Section, Segmented, Slider, Stepper, SubTabs, Toggle, useRemembered } from './controls';
 import { Icon } from '../ui/Icon';
+import { AutomationsPanel } from './LogicEditor';
 import { LanguageSelect } from '../ui/LanguageSelect';
 
 type Scope = 'profile' | 'page';
@@ -26,7 +27,7 @@ type Field = keyof Layout;
 
 const ALIGN_LABEL: Record<Align, string> = { start: tr('inizio'), center: tr('centro'), end: tr('fine') };
 
-type PanelTab = 'grid' | 'page' | 'profile' | 'services' | 'devices';
+type PanelTab = 'grid' | 'page' | 'profile' | 'services' | 'automations' | 'devices';
 type ServiceTab = 'obs' | 'slobs' | 'twitch' | 'streamlabs' | 'discord' | 'lightroom' | 'secrets' | 'plugins';
 
 /** Settings shown when no key is selected: one tab at a time instead of one long column. */
@@ -41,6 +42,7 @@ export function LayoutPanel({ top, pageExtra }: { top?: ReactNode; pageExtra?: R
     ['page', isFolder ? tr('Cartella') : tr('Pagina')],
     ['profile', tr('Profilo')],
     ['services', tr('Servizi')],
+    ['automations', tr('Automazioni')],
     ...(devices.length ? ([['devices', tr('Dispositivi')]] as [PanelTab, string][]) : []),
   ];
   const current = tabs.some(([t]) => t === tab) ? tab : 'grid';
@@ -74,6 +76,7 @@ export function LayoutPanel({ top, pageExtra }: { top?: ReactNode; pageExtra?: R
       )}
       {current === 'profile' && <ProfileSection />}
       {current === 'devices' && <DevicesSection />}
+      {current === 'automations' && <AutomationsPanel />}
       {current === 'services' && (
         <>
           <div className="service-picker">

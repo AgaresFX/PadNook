@@ -44,6 +44,9 @@ export interface DeckState {
   previewOrientation: Orientation | null;
   /** A key was copied (the clipboard itself lives in localStorage). */
   hasClipboard: boolean;
+  /** Editor undo / redo steps available. */
+  undoCount: number;
+  redoCount: number;
   pinMode: PinMode;
   pinError: string | null;
   devices: DeviceInfo[];
@@ -80,6 +83,8 @@ export const useDeck = create<DeckState>(() => ({
   editing: false,
   selectedKeyId: null,
   previewOrientation: null,
+  undoCount: 0,
+  redoCount: 0,
   hasClipboard: (() => {
     try {
       return !!localStorage.getItem('padnook.clipboard');
