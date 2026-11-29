@@ -1,0 +1,15 @@
+name: Domanda o altro · Question or other
+description: Non sai come fare qualcosa, o vuoi solo dire la tua · You're not sure how to do something, or just want to share a thought
+labels: [domanda]
+body:
+  - type: textarea
+    id: message
+    attributes:
+      label: Messaggio · Message
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versione di PadNook · PadNook version
+      placeholder: es. 1.20.0

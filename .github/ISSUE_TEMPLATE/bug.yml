@@ -1,0 +1,49 @@
+name: Segnala un problema · Report a bug
+description: Qualcosa non funziona come dovrebbe · Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Cosa è successo · What happened
+      description: Descrivi il problema con parole tue · Describe the problem in your own words
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Come rifarlo · How to reproduce
+      placeholder: |
+        1. Apro l'editor · I open the editor
+        2. Creo un tasto con… · I create a key with…
+        3. Premo il tasto e… · I press the key and…
+  - type: textarea
+    id: expected
+    attributes:
+      label: Cosa ti aspettavi · What you expected
+  - type: dropdown
+    id: device
+    attributes:
+      label: Dove succede · Where it happens
+      multiple: true
+      options:
+        - PC (editor o tray · editor or tray)
+        - iPhone
+        - iPad
+        - Android
+        - Browser su un altro PC · Browser on another PC
+  - type: input
+    id: version
+    attributes:
+      label: Versione di PadNook · PadNook version
+      placeholder: es. 1.20.0
+  - type: input
+    id: windows
+    attributes:
+      label: Versione di Windows · Windows version
+      placeholder: es. 10.0.26100
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshot o altro · Screenshots or anything else
+      description: Puoi trascinare qui le immagini · You can drop images here
