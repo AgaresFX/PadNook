@@ -499,6 +499,53 @@ public sealed class WsHub
                     return;
                 }
                 case "edit.plugins.reload": _plugins?.Reload(); return;
+                case "edit.plugins.restart":
+                    _plugins?.RestartService(J.Str(msg["plugin"]) ?? "");
+                    await s.SendAsync(new JsonObject { ["t"] = "plugins.done", ["rid"] = rid });
+                    return;
+                case "edit.plugins.settings":
+                    _plugins?.SaveSettings(J.Str(msg["plugin"]) ?? "", msg["values"] as JsonObject ?? new JsonObject());
+                    await s.SendAsync(new JsonObject { ["t"] = "plugins.done", ["rid"] = rid });
+                    return;
+                case "edit.plugins.enable":
+                    _plugins?.SetEnabled(J.Str(msg["plugin"]) ?? "", J.Bool(msg["enabled"]) ?? true);
+                    await s.SendAsync(new JsonObject { ["t"] = "plugins.done", ["rid"] = rid });
+                    return;
+                case "edit.plugins.inspect":
+                {
+                    if (_plugins is null) return;
+                    var info = await Task.Run(() => _plugins.InspectPackage(J.Str(msg["path"]) ?? ""));
+                    await s.SendAsync(new JsonObject { ["t"] = "plugins.inspect", ["rid"] = rid, ["info"] = info });
+                    return;
+                }
+                case "edit.plugins.install":
+                case "edit.plugins.uninstall":
+                {
+                    if (_plugins is null) return;
+                    // Off the receive loop: stopping the old process can take a few seconds.
+                    var install = t == "edit.plugins.install";
+                    var arg = J.Str(msg[install ? "path" : "plugin"]) ?? "";
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            var id = arg;
+                            if (install) id = await _plugins.InstallPackageAsync(arg);
+                            else await _plugins.UninstallAsync(arg);
+                            await s.SendAsync(new JsonObject { ["t"] = "plugins.done", ["rid"] = rid, ["id"] = id });
+                        }
+                        catch (Exception ex) when (ex is ActionException or ArgumentException or IOException or UnauthorizedAccessException)
+                        {
+                            await SendErrorAsync(s, rid, "plugin", ex.Message);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Error("Plugin install/uninstall failed", ex);
+                            await SendErrorAsync(s, rid, "plugin", ex.Message);
+                        }
+                    });
+                    return;
+                }
                 case "edit.plugins.openFolder":
                     if (_plugins is not null)
                         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_plugins.Folder) { UseShellExecute = true })?.Dispose();

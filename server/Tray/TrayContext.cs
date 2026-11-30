@@ -86,6 +86,62 @@ internal sealed class TrayContext : ApplicationContext
         }
     }
 
+    /// <summary>Tray "Install plugin…": pick a .pdk, confirm what it runs, install it.</summary>
+    private void InstallPlugin()
+    {
+        using var od = new OpenFileDialog
+        {
+            Title = L.T("Scegli un plugin da installare"),
+            Filter = L.T("Plugin di PadNook (*.pdk)|*.pdk|Tutti i file (*.*)|*.*"),
+            CheckFileExists = true,
+        };
+        if (od.ShowDialog() != DialogResult.OK) return;
+        var path = od.FileName;
+        JsonObject info;
+        try { info = _svc.Plugins.InspectPackage(path); }
+        catch (Exception ex) when (ex is Actions.ActionException or IOException)
+        {
+            MessageBox.Show(ex.Message, L.T("Installa plugin"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (MessageBox.Show(PluginConfirmText(info), L.T("Installa plugin"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await _svc.Plugins.InstallPackageAsync(path);
+                RunOnUi(() => _icon.ShowBalloonTip(5000, "PadNook – Plugin", L.F("Plugin installato: {0}", J.Str(info["name"])), ToolTipIcon.Info));
+            }
+            catch (Exception ex)
+            {
+                if (ex is not Actions.ActionException) Log.Error("Plugin install failed", ex);
+                RunOnUi(() => MessageBox.Show(ex.Message, L.T("Installa plugin"), MessageBoxButtons.OK, MessageBoxIcon.Warning));
+            }
+        });
+    }
+
+    private static string PluginConfirmText(JsonObject info)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"{J.Str(info["name"])} {J.Str(info["version"])}".Trim());
+        if (J.Str(info["author"]) is { Length: > 0 } author) sb.AppendLine(L.F("Autore: {0}", author));
+        if (J.Str(info["description"]) is { Length: > 0 } desc) sb.AppendLine().AppendLine(desc);
+        var programs = (info["programs"] as JsonArray ?? []).Select(x => J.Str(x)).OfType<string>().ToList();
+        if (programs.Count > 0)
+        {
+            sb.AppendLine().AppendLine(L.T("Programmi che può avviare:"));
+            foreach (var pr in programs) sb.AppendLine("   " + pr);
+        }
+        sb.AppendLine().AppendLine(L.T("Un plugin può fare tutto quello che puoi fare tu sul PC. Installa solo plugin di persone di cui ti fidi."));
+        sb.AppendLine();
+        sb.Append(J.Str(info["installedVersion"]) is { } from
+            ? L.F("Aggiornare il plugin dalla versione {0} alla {1}?", from, J.Str(info["version"]) ?? "?")
+            : L.T("Installare il plugin?"));
+        return sb.ToString();
+    }
+
     public void RunOnUi(Action action)
     {
         if (_invoker.IsDisposed) return;
@@ -157,6 +213,7 @@ internal sealed class TrayContext : ApplicationContext
         var plugins = new ToolStripMenuItem("Plugin");
         plugins.DropDownItems.Add(new ToolStripMenuItem(L.T("Apri cartella dei plugin"), null, (_, _) =>
             Process.Start(new ProcessStartInfo(_svc.Plugins.Folder) { UseShellExecute = true })));
+        plugins.DropDownItems.Add(new ToolStripMenuItem(L.T("Installa plugin…"), null, (_, _) => InstallPlugin()));
         plugins.DropDownItems.Add(new ToolStripMenuItem(L.T("Ricarica plugin"), null, (_, _) =>
         {
             _svc.Plugins.Reload();

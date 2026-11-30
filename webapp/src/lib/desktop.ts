@@ -34,7 +34,7 @@ function call<T>(cmd: string, args: object = {}): Promise<T> {
   });
 }
 
-export type BrowseKind = 'program' | 'file' | 'folder' | 'sound';
+export type BrowseKind = 'program' | 'file' | 'folder' | 'sound' | 'plugin';
 
 /** Windows "Open" / folder dialog. Returns the chosen path, or null if cancelled. */
 export function browse(kind: BrowseKind, current?: string): Promise<string | null> {

@@ -143,11 +143,12 @@ internal sealed class EditorForm : Form
 
         using var od = new OpenFileDialog
         {
-            Title = kind switch { "program" => L.T("Scegli un programma o un file"), "sound" => L.T("Scegli un suono"), _ => L.T("Scegli un file") },
+            Title = kind switch { "program" => L.T("Scegli un programma o un file"), "sound" => L.T("Scegli un suono"), "plugin" => L.T("Scegli un plugin da installare"), _ => L.T("Scegli un file") },
             Filter = kind switch
             {
                 "program" => L.T("Programmi e collegamenti (*.exe;*.lnk;*.bat;*.cmd;*.ps1;*.url)|*.exe;*.lnk;*.bat;*.cmd;*.ps1;*.url|Tutti i file (*.*)|*.*"),
                 "sound" => L.T("Audio (*.wav;*.mp3;*.ogg;*.flac;*.m4a;*.wma)|*.wav;*.mp3;*.ogg;*.flac;*.m4a;*.wma|Tutti i file (*.*)|*.*"),
+                "plugin" => L.T("Plugin di PadNook (*.pdk)|*.pdk|Tutti i file (*.*)|*.*"),
                 _ => L.T("Tutti i file (*.*)|*.*"),
             },
             // A shortcut stays a shortcut (Store apps have no exe to point to).

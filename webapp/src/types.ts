@@ -644,6 +644,37 @@ export interface PluginInfo {
   description?: string;
   actions: { id: string; name: string; description?: string; fields: PluginField[] }[];
   sources: { id: string; name: string; description?: string }[];
+  /** False when the user turned the plugin off. */
+  enabled?: boolean;
+  /** The plugin has a program that stays running ("service" in plugin.json). */
+  hasService?: boolean;
+  service?: { status: PluginServiceStatus; error?: string | null } | null;
+  settings?: PluginSetting[];
+}
+
+export type PluginServiceStatus = 'starting' | 'running' | 'restarting' | 'stopped' | 'failed';
+
+/** A plugin setting: a field plus its saved value (secrets only say whether they are set). */
+export interface PluginSetting extends PluginField {
+  secret?: boolean;
+  value?: string | number | boolean | null;
+  isSet?: boolean;
+}
+
+/** What a .pdk file contains (edit.plugins.inspect). */
+export interface PluginPackageInfo {
+  id: string;
+  name: string;
+  version?: string | null;
+  author?: string | null;
+  description?: string | null;
+  service: boolean;
+  programs: string[];
+  actions: number;
+  sources: number;
+  files: number;
+  bytes: number;
+  installedVersion?: string | null;
 }
 
 /** Lists from the PC for the editor (edit.info). */

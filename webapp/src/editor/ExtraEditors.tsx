@@ -1020,7 +1020,7 @@ export function PluginEditor({ value, onChange }: { value: PluginAction; onChang
   );
 }
 
-function PluginFieldInput({
+export function PluginFieldInput({
   field,
   value,
   onChange,

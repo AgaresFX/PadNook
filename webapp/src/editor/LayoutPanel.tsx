@@ -1,7 +1,6 @@
 import { locale, tr } from '../i18n';
 import { useRef, useState, type ReactNode } from 'react';
 import { refreshPcInfo, request, revokeDevice, updateDevice, updateProfile } from '../net/client';
-import { socket } from '../net/socket';
 import { normApp } from '../lib/live';
 import { showToast } from '../state/store';
 import { usePcInfo, usePcInfoWatch } from './ExtraEditors';
@@ -17,6 +16,7 @@ import { TwitchSection } from './TwitchEditor';
 import { SlobsSection, StreamlabsSection } from './StreamlabsEditor';
 import { LightroomSection } from './LightroomEditor';
 import { DiscordSection } from './DiscordEditor';
+import { PluginsSection } from './PluginsSection';
 import { ColorField, OverrideBadge, Section, Segmented, Slider, Stepper, SubTabs, Toggle, useRemembered } from './controls';
 import { Icon } from '../ui/Icon';
 import { AutomationsPanel } from './LogicEditor';
@@ -678,43 +678,6 @@ function ObsSection() {
       <p className="muted small hint">
         {tr(
           'In OBS: Strumenti → Impostazioni server WebSocket → Abilita, poi «Mostra informazioni di connessione» per la password. La connessione resta sul PC (127.0.0.1).',
-        )}
-      </p>
-    </Section>
-  );
-}
-
-function PluginsSection() {
-  const plugins = useDeck((s) => s.plugins);
-  const errors = useDeck((s) => s.pluginErrors);
-  return (
-    <Section title="Plugin">
-      {plugins.map((p) => (
-        <div key={p.id} className="plugin-card">
-          <div>
-            <b>{p.name}</b> <span className="muted small">{[p.version, p.author].filter(Boolean).join(' · ')}</span>
-          </div>
-          {p.description && <div className="muted small">{p.description}</div>}
-          <div className="muted small">{tr('{0} azioni · {1} sorgenti dinamiche', p.actions.length, p.sources.length)}</div>
-        </div>
-      ))}
-      {plugins.length === 0 && <p className="muted small">{tr('Nessun plugin installato.')}</p>}
-      {errors.map((e) => (
-        <p key={e} className="small error-text">
-          {e}
-        </p>
-      ))}
-      <div className="button-row">
-        <button type="button" className="btn" onClick={() => socket.send({ t: 'edit.plugins.reload' })}>
-          {tr('↻ Ricarica')}
-        </button>
-        <button type="button" className="btn" onClick={() => socket.send({ t: 'edit.plugins.openFolder' })}>
-          {tr('Apri cartella sul PC')}
-        </button>
-      </div>
-      <p className="muted small hint">
-        {tr(
-          'Ogni plugin è una cartella con un file plugin.json in %APPDATA%\\PadNook\\plugins: la guida (PLUGIN.md) e un esempio sono già lì.',
         )}
       </p>
     </Section>

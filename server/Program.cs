@@ -88,7 +88,7 @@ internal static class Program
         using var discord = new DiscordClient(config, secrets, live);
         using var httpPoller = new HttpPoller(config, live, http);
         Platform.SoundBoard.Init(config);
-        using var plugins = new PluginHost(paths, live);
+        using var plugins = new PluginHost(paths, live, config, secrets);
         using var toggles = new ToggleStore(paths);
         var conditions = new Conditions(live, toggles);
         var executor = new ActionExecutor(ActionCatalog.CreateBuiltins(live.State, obs, plugins, http, httpPoller, twitch, templating, slobs, streamlabs, lightroom, discord, conditions));

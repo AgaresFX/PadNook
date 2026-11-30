@@ -183,7 +183,9 @@ Tokens, keys and passwords (Twitch, Streamlabs, webhooks, OBS) stay **only on th
 
 ### Plugins
 Every folder in `%APPDATA%\PadNook\plugins` with a `plugin.json` file adds actions and dynamic keys, in PowerShell, Python, Node or any other language, without rebuilding PadNook.
-- The guide (`PLUGIN.md`) and an example are already in that folder.
+- A plugin can run a script on each key press, or stay running and update keys in real time.
+- Install a plugin by dragging its `.pdk` file onto the editor (*Services → Plugin*). Each plugin has its own settings, an on/off switch and an Uninstall button.
+- Writing a plugin: **[docs/PLUGINS.md](docs/PLUGINS.md)**. A short guide (`PLUGIN.md`) and an example are also in the plugins folder.
 - After a change: icon menu → *Plugin → Ricarica plugin* (reload plugins).
 
 ## The tray icon menu
@@ -403,7 +405,9 @@ Token, chiavi e password (Twitch, Streamlabs, webhook, OBS) restano **solo sul P
 
 ### Plugin
 Ogni cartella in `%APPDATA%\PadNook\plugins` con un file `plugin.json` aggiunge azioni e tasti dinamici, in PowerShell, Python, Node o qualsiasi altro linguaggio, senza ricompilare PadNook.
-- La guida (`PLUGIN.md`) e un esempio sono già in quella cartella.
+- Un plugin può avviare uno script a ogni pressione, oppure restare acceso e aggiornare i tasti in tempo reale.
+- Per installare un plugin trascina il suo file `.pdk` sull'editor (*Servizi → Plugin*). Ogni plugin ha le sue impostazioni, un interruttore per attivarlo o disattivarlo e il pulsante Disinstalla.
+- Come scrivere un plugin: **[docs/PLUGINS.it.md](docs/PLUGINS.it.md)**. Una guida breve (`PLUGIN.md`) e un esempio sono anche nella cartella dei plugin.
 - Dopo le modifiche: menu dell'icona → *Plugin → Ricarica plugin*.
 
 ## Menu dell'icona sul PC
