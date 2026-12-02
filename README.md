@@ -13,6 +13,7 @@
   <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/AgaresFX/PadNook?label=release&color=4c566a" alt="release"></a>
   <a href="../../releases"><img src="https://img.shields.io/github/downloads/AgaresFX/PadNook/total?label=download&color=2ea043" alt="download"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043" alt="MIT license"></a>
+  <a href="https://buymeacoffee.com/agaresfx"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-donate-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee"></a>
   <br>
   <img src="https://img.shields.io/badge/PC-Windows%2010%20%7C%2011-0078D4?logo=windows&logoColor=white" alt="Windows 10 | 11">
   <img src="https://img.shields.io/badge/pad-iPhone%20%7C%20iPad%20%7C%20Android%20%7C%20browser-555" alt="iPhone | iPad | Android | browser">
@@ -239,6 +240,12 @@ cd PadNook
 
 Issues and pull requests are welcome. New UI strings must be wrapped in `tr()` (webapp) or `L.T()` (server) and added to the English dictionaries (`webapp/src/i18n.en.ts`, `server/Core/L.En.cs`).
 
+## Support PadNook
+
+PadNook is free and always will be. If it's useful to you and you'd like to say thanks, you can buy me a coffee:
+
+<a href="https://buymeacoffee.com/agaresfx"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee"></a>
+
 ## License
 
 PadNook is free and open source under the **[MIT License](LICENSE)**.
@@ -455,6 +462,12 @@ cd PadNook
 ```
 
 `server/` è l'app Windows (C#, .NET 10), `webapp/` il pannello e l'editor (React 19 + TypeScript + Vite), `plugins/` un plugin di esempio. Note per sviluppatori: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Issue e pull request sono benvenute.
+
+## Sostieni PadNook
+
+PadNook è gratuito e lo resterà. Se ti è utile e vuoi ringraziare, puoi offrirmi un caffè:
+
+<a href="https://buymeacoffee.com/agaresfx"><img src="https://img.shields.io/badge/Offrimi%20un%20caff%C3%A8-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Offrimi un caffè"></a>
 
 ## Licenza
 

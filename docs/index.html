@@ -623,11 +623,13 @@ footer a { color: var(--text-2); }
     <div class="cta-end">
       <div style="display:flex;gap:12px;align-items:center"><img src="icon.png" alt="" width="28" height="28"><b style="color:var(--text);font-size:15px">PadNook</b></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <a class="btn sm" href="https://buymeacoffee.com/agaresfx" target="_blank" rel="noopener"><svg class="i" data-ic="coffee"></svg><span data-i="ft.don">Donate</span></a>
         <a class="btn sm" href="https://github.com/AgaresFX/PadNook" data-i="ft.src">Source code</a>
         <a class="btn sm primary" href="https://github.com/AgaresFX/PadNook/releases/latest"><svg class="i" data-ic="download"></svg><span data-i="dl.long">Download PadNook.exe</span></a>
       </div>
     </div>
-    <div data-i="ft.lic" style="margin-top:18px">Free and open source under the <a href="https://github.com/AgaresFX/PadNook/blob/main/LICENSE">MIT License</a>.</div>
+    <div data-i="ft.donp" style="margin-top:18px">PadNook is free and always will be. If it's useful to you, you can say thanks with a coffee on <a href="https://buymeacoffee.com/agaresfx" target="_blank" rel="noopener">Buy Me a Coffee</a>.</div>
+    <div data-i="ft.lic">Free and open source under the <a href="https://github.com/AgaresFX/PadNook/blob/main/LICENSE">MIT License</a>.</div>
     <div data-i="ft.cable">The Soundpad's virtual microphone uses <a href="https://vb-audio.com/Cable/">VB-CABLE</a> by VB-Audio Software, donationware with its own license. Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0).</div>
     <div data-i="ft.tm">The names of other products are trademarks of their owners. PadNook is not affiliated with them.</div>
   </div>
@@ -637,6 +639,7 @@ footer a { color: var(--text-2); }
 'use strict';
 /* ---------- icons (Lucide, ISC) ---------- */
 const IC = {
+  coffee: '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
   wifi: '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>',
   user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
@@ -720,6 +723,8 @@ const S = {
     'se.2t': 'On the PC', 'se.2a': 'Accepts connections from the local network only', 'se.2b': 'Keys and actions are edited only here', 'se.2c': 'Tokens and passwords encrypted with Windows data protection', 'se.2d': 'OBS, Streamlabs Desktop and Lightroom stay on 127.0.0.1',
     'fq.k': 'Troubleshooting', 'fq.t': 'If something doesn\'t work',
     'ft.src': 'Source code',
+    'ft.don': 'Donate',
+    'ft.donp': 'PadNook is free and always will be. If it\'s useful to you, you can say thanks with a coffee on <a href="https://buymeacoffee.com/agaresfx" target="_blank" rel="noopener">Buy Me a Coffee</a>.',
     'ft.lic': 'Free and open source under the <a href="https://github.com/AgaresFX/PadNook/blob/main/LICENSE">MIT License</a>.',
     'ft.cable': 'The Soundpad\'s virtual microphone uses <a href="https://vb-audio.com/Cable/">VB-CABLE</a> by VB-Audio Software, donationware with its own license. Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0).',
     'ft.tm': 'The names of other products are trademarks of their owners. PadNook is not affiliated with them.',
@@ -815,6 +820,8 @@ const S = {
     'se.2t': 'Sul PC', 'se.2a': 'Accetta connessioni solo dalla rete locale', 'se.2b': 'Tasti e azioni si modificano solo qui', 'se.2c': 'Token e password cifrati con la protezione dati di Windows', 'se.2d': 'OBS, Streamlabs Desktop e Lightroom restano su 127.0.0.1',
     'fq.k': 'Problemi', 'fq.t': 'Se qualcosa non funziona',
     'ft.src': 'Codice sorgente',
+    'ft.don': 'Dona',
+    'ft.donp': 'PadNook è gratuito e lo resterà. Se ti è utile, puoi ringraziare offrendomi un caffè su <a href="https://buymeacoffee.com/agaresfx" target="_blank" rel="noopener">Buy Me a Coffee</a>.',
     'ft.lic': 'Gratuito e open source con <a href="https://github.com/AgaresFX/PadNook/blob/main/LICENSE">licenza MIT</a>.',
     'ft.cable': 'Il microfono virtuale del Soundpad usa <a href="https://vb-audio.com/Cable/">VB-CABLE</a> di VB-Audio Software, donationware con licenza propria. Dati meteo di <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0).',
     'ft.tm': 'I nomi di altri prodotti sono marchi dei rispettivi proprietari. PadNook non è affiliato con loro.',
