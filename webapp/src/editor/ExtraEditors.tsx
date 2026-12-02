@@ -731,18 +731,61 @@ export function LaunchIfOpenFields({ value, onChange }: { value: LaunchAction; o
 
 // ---- Counters & timers --------------------------------------------------------------------
 
-function NameField({ value, onChange, prefix }: { value: string; onChange: (v: string) => void; prefix: 'counter' | 'timer' }) {
-  const live = useDeck((s) => s.live);
+/** Counter/timer names referenced by the saved keys (shared on the PC by name, across profiles). */
+export function usedNames(kind: 'counter' | 'timer', profiles = useDeck.getState().profiles): Set<string> {
+  const used = new Set<string>();
+  for (const p of profiles)
+    for (const pg of p.pages)
+      for (const k of pg.keys) {
+        for (const a of [k.onPress, k.onLongPress, k.onDoubleTap, k.toggle?.onAction, k.toggle?.offAction])
+          if (a?.type === kind) used.add(a.name.trim());
+        if (k.live?.source.startsWith(kind + ':')) used.add(k.live.source.slice(kind.length + 1).trim());
+      }
+  used.delete('');
+  return used;
+}
+
+/**
+ * Name of a counter/timer. Saved only when the field loses focus or on Enter: saving at every letter
+ * would create "V", "Vi", "Vin"… on the PC and list them all as suggestions.
+ */
+export function NameField({
+  value,
+  onChange,
+  prefix,
+  label,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  prefix: 'counter' | 'timer';
+  label?: string;
+}) {
+  const profiles = useDeck((s) => s.profiles);
   const id = useId();
-  const names = Object.keys(live)
-    .filter((k) => k.startsWith(prefix + ':'))
-    .map((k) => k.slice(prefix.length + 1));
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  const names = [...usedNames(prefix, profiles)].filter((n) => n !== value.trim()).sort((a, b) => a.localeCompare(b));
+  const commit = () => {
+    const v = draft.trim();
+    if (!v) setDraft(value);
+    else if (v !== value) onChange(v);
+  };
   return (
     <label className="field">
       <span>
-        {tr('Nome {0} (i tasti con lo stesso nome lo condividono)', prefix === 'counter' ? tr('del contatore') : tr('del timer'))}
+        {label ?? tr('Nome {0} (i tasti con lo stesso nome lo condividono)', prefix === 'counter' ? tr('del contatore') : tr('del timer'))}
       </span>
-      <input className="input" list={id} value={value} onChange={(e) => onChange(e.target.value)} />
+      <input
+        className="input"
+        list={id}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+          if (e.key === 'Escape') setDraft(value);
+        }}
+      />
       <datalist id={id}>
         {names.map((n) => (
           <option key={n} value={n} />

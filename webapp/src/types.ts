@@ -590,6 +590,8 @@ export interface Key {
   onDoubleTap?: Action | null;
   doubleTapMs?: number;
   folderPageId?: string;
+  /** Key inside a folder: after its action runs, the deck goes back to the parent page. */
+  exitFolder?: boolean;
   toggle?: ToggleConfig;
   live?: LiveConfig;
   slider?: SliderConfig;

@@ -5,7 +5,7 @@ import { placeKeys, resolveLayout, type Placement } from '../lib/layout';
 import { newId, storage } from '../lib/platform';
 import { currentPage, currentProfile, showToast, useDeck } from '../state/store';
 import type { Cell, Key, Orientation, Page, Profile } from '../types';
-import { retargetCopiedTimer } from './LiveEditor';
+import { retargetCopiedTimer, usedCounterNames } from './LiveEditor';
 import { isSoundKey, isSoundpadPage } from './SoundpadEditor';
 
 interface Rect {
@@ -89,6 +89,7 @@ function collectFolder(profile: Profile, key: Key, acc: Page[] = []): Page[] {
 function cloneClip(clip: Clip): Clip {
   const copy: Clip = structuredClone(clip);
   const ids = new Map<string, string>();
+  const usedCounters = usedCounterNames();
   for (const pg of copy.pages) {
     const id = newId('pg');
     ids.set(pg.id, id);
@@ -96,7 +97,7 @@ function cloneClip(clip: Clip): Clip {
   }
   const fix = (k: Key) => {
     k.id = newId('k');
-    retargetCopiedTimer(k);
+    retargetCopiedTimer(k, usedCounters);
     if (k.folderPageId) k.folderPageId = ids.get(k.folderPageId) ?? k.folderPageId;
   };
   fix(copy.key);

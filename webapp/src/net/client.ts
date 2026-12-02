@@ -435,6 +435,18 @@ function runLocal(action: Action | null): boolean {
   return true;
 }
 
+/** Keys with "exitFolder": once their action has gone out, the deck leaves the folder they are in. */
+function leaveFolder(key: Key, pageId: string) {
+  if (!key.exitFolder) return;
+  // A short pause so the press animation is still seen before the page changes.
+  window.setTimeout(() => {
+    const st = useDeck.getState();
+    const page = currentProfile(st)?.pages.find((p) => p.id === pageId);
+    if (st.editing || page?.kind !== 'folder' || st.pageStack[st.pageStack.length - 1] !== pageId) return;
+    useDeck.setState({ pageStack: st.pageStack.slice(0, -1) });
+  }, 180);
+}
+
 /** Called on pointerdown (or long-press timeout). Returns false if the press could not be sent. */
 export function pressKey(key: Key, pageId: string, gesture: 'press' | 'long' | 'double'): boolean {
   if (gesture === 'press' && key.kind === 'folder' && key.folderPageId) {
@@ -446,11 +458,18 @@ export function pressKey(key: Key, pageId: string, gesture: 'press' | 'long' | '
     // The server owns the state; flip locally right away for instant feedback.
     const prev = !!st.toggles[key.id];
     const sent = socket.send({ t: 'press', profileId: st.profileId, pageId, keyId: key.id, gesture });
-    if (sent) useDeck.setState({ toggles: { ...st.toggles, [key.id]: !prev } });
+    if (sent) {
+      useDeck.setState({ toggles: { ...st.toggles, [key.id]: !prev } });
+      leaveFolder(key, pageId);
+    }
     return sent;
   }
   const action = gesture === 'long' ? key.onLongPress : gesture === 'double' ? key.onDoubleTap : key.onPress;
-  if (!action) return true;
+  if (!action) {
+    leaveFolder(key, pageId);
+    return true;
+  }
+  // Navigation keys already move the deck themselves.
   if (runLocal(action)) return true;
   const question = needsConfirm(action);
   if (question) {
@@ -458,11 +477,13 @@ export function pressKey(key: Key, pageId: string, gesture: 'press' | 'long' | '
     const profileId = st.profileId;
     // After the pointer events of this touch, so the key does not stay "pressed" behind the dialog.
     window.setTimeout(() => {
-      if (confirm(question)) socket.send({ t: 'press', profileId, pageId, keyId: key.id, gesture });
+      if (confirm(question) && socket.send({ t: 'press', profileId, pageId, keyId: key.id, gesture })) leaveFolder(key, pageId);
     }, 60);
     return true;
   }
-  return socket.send({ t: 'press', profileId: st.profileId, pageId, keyId: key.id, gesture });
+  const sent = socket.send({ t: 'press', profileId: st.profileId, pageId, keyId: key.id, gesture });
+  if (sent) leaveFolder(key, pageId);
+  return sent;
 }
 
 /** Slider keys: sets the level (0..100) on the PC. */

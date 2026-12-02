@@ -826,6 +826,24 @@ function KeyInspector({ k, pageId }: { k: Key; pageId: string }) {
               )}
             </Section>
           )}
+
+          {hasGestures && page?.kind === 'folder' && (
+            <Section title={tr('Dopo l’azione')}>
+              <Toggle
+                label={tr('Esci dalla cartella')}
+                checked={!!k.exitFolder}
+                onChange={(v) =>
+                  edit((x) => {
+                    if (v) x.exitFolder = true;
+                    else delete x.exitFolder;
+                  })
+                }
+              />
+              <p className="muted small hint">
+                {tr('Dopo aver eseguito la sua azione, il tasto chiude la cartella e torna alla pagina precedente.')}
+              </p>
+            </Section>
+          )}
         </>
       )}
 

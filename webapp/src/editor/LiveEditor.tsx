@@ -6,7 +6,7 @@ import { LucideGlyph } from '../lib/lucide';
 import { showToast, useDeck } from '../state/store';
 import type { Action, IconStyle, Key, LiveConfig, LiveRule } from '../types';
 import { ColorField, Section, Segmented, Toggle } from './controls';
-import { AppField, usePcInfo } from './ExtraEditors';
+import { AppField, NameField, usePcInfo, usedNames } from './ExtraEditors';
 import { IconPicker } from './pickers';
 import { LrParamField } from './LightroomEditor';
 import { HttpRequestFields, HttpTest, LIVE_TEMPLATES, TemplatePicker, liveHttpDefault } from './HttpEditor';
@@ -207,10 +207,12 @@ export const PRESETS: Preset[] = [
     label: tr('Contatore'),
     icon: 'hash',
     apply: (k) => {
-      base(k, { source: 'counter:Contatore', rules: [] }, '{text}', {
+      // Each new counter key gets its own counter, never one already used by another key.
+      const name = uniqueCounterName(tr('Contatore'), usedCounterNames());
+      base(k, { source: `counter:${name}`, rules: [] }, '{text}', {
         size: 28,
       });
-      press(k, { type: 'counter', name: tr('Contatore'), op: 'inc', step: 1 }, { type: 'counter', name: tr('Contatore'), op: 'reset' });
+      press(k, { type: 'counter', name, op: 'inc', step: 1 }, { type: 'counter', name, op: 'reset' });
     },
   },
   {
@@ -451,6 +453,11 @@ export function syncLiveWithAction(k: Key, prev: Action | null): boolean {
     a.name = timerName(k);
     if (k.onLongPress?.type === 'timer') k.onLongPress.name = a.name;
   }
+  // A newly chosen counter action gets a free name, so it does not silently share an existing counter.
+  if (a.type === 'counter' && prev?.type !== 'counter') {
+    a.name = uniqueCounterName(a.name, usedCounterNames());
+    if (k.onLongPress?.type === 'counter') k.onLongPress.name = a.name;
+  }
   const preset = presetForAction(a)!;
   if (k.kind === 'action') {
     if (prev?.type === a.type) return false; // the user turned the state off on purpose: respect it
@@ -512,9 +519,45 @@ export function renameTimerInKey(k: Key, from: string, to: string) {
   if (k.live?.source === `timer:${from}`) k.live.source = `timer:${to}`;
 }
 
-/** A copied/duplicated timer key gets its own timer (named after its new id), never the original's. */
-export function retargetCopiedTimer(k: Key) {
+// ---- Counter keys -------------------------------------------------------------------------
+
+/** A counter key: a dynamic key showing the counter that its own press action changes. */
+export function isCounterKey(k: Key): boolean {
+  const a = k.onPress;
+  return k.kind === 'dynamic' && a?.type === 'counter' && k.live?.source === `counter:${a.name}`;
+}
+
+export const usedCounterNames = () => usedNames('counter');
+
+/** `base`, or "base 2", "base 3"… if already taken. The chosen name is added to `used`. */
+export function uniqueCounterName(base: string, used: Set<string>): string {
+  const stem = base.trim().replace(/\s+\d+$/, '') || tr('Contatore');
+  let name = base.trim() || stem;
+  for (let n = 2; used.has(name); n++) name = `${stem} ${n}`;
+  used.add(name);
+  return name;
+}
+
+/** Points every reference to counter `from` in a key (actions, shown source, texts) to counter `to`. */
+export function renameCounterInKey(k: Key, from: string, to: string) {
+  for (const a of [k.onPress, k.onLongPress, k.onDoubleTap, k.toggle?.onAction, k.toggle?.offAction])
+    if (a?.type === 'counter' && a.name.trim() === from.trim()) a.name = to;
+  if (k.live?.source === `counter:${from}`) k.live.source = `counter:${to}`;
+  const esc = from.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`\\{(counter|contatore):\\s*${esc}\\s*\\}`, 'g');
+  k.style.label.text = k.style.label.text.replace(re, (_m, kind: string) => `{${kind}:${to}}`);
+}
+
+/**
+ * A copied/duplicated key gets its own timer (named after its new id) and its own counter (a free name
+ * like "Vinte 2"), never the original's: otherwise pressing one would change both.
+ */
+export function retargetCopiedTimer(k: Key, usedCounters?: Set<string>) {
   if (isTimerKey(k)) renameTimerInKey(k, (k.onPress as { name: string }).name, k.id);
+  if (isCounterKey(k)) {
+    const from = (k.onPress as { name: string }).name;
+    renameCounterInKey(k, from, uniqueCounterName(from, usedCounters ?? usedCounterNames()));
+  }
   // HTTP dynamic keys: the source is named after the key, a copy polls on its own.
   if (k.live?.source.startsWith('http:')) k.live.source = `http:${k.id}`;
 }
@@ -802,7 +845,7 @@ export function LiveSections({ k, edit }: { k: Key; edit: Edit }) {
         {kind === 'http' ? (
           <HttpSource k={k} live={live} edit={edit} editLive={editLive} />
         ) : (
-          <SourceParams live={live} kind={kind} editLive={editLive} />
+          <SourceParams live={live} kind={kind} editLive={editLive} ownCounter={isCounterKey(k)} />
         )}
         {(kind === 'weather' || kind === 'plugin') && (
           <Toggle
@@ -843,7 +886,17 @@ export function LiveSections({ k, edit }: { k: Key; edit: Edit }) {
   );
 }
 
-function SourceParams({ live, kind, editLive }: { live: LiveConfig; kind: SourceKind; editLive: (fn: (l: LiveConfig) => void) => void }) {
+function SourceParams({
+  live,
+  kind,
+  editLive,
+  ownCounter,
+}: {
+  live: LiveConfig;
+  kind: SourceKind;
+  editLive: (fn: (l: LiveConfig) => void) => void;
+  ownCounter: boolean;
+}) {
   const plugins = useDeck((s) => s.plugins);
   const info = usePcInfo();
   const arg = live.source.includes(':') ? live.source.slice(live.source.indexOf(':') + 1) : '';
@@ -892,12 +945,12 @@ function SourceParams({ live, kind, editLive }: { live: LiveConfig; kind: Source
         </>
       );
     case 'counter':
+      // The key's own action already names the counter: one name field, in the Action tab.
+      if (ownCounter)
+        return <p className="muted small hint">{tr('Mostra il contatore «{0}». Il nome si cambia nella scheda Azione', <b>{arg}</b>)}</p>;
       return (
         <>
-          <label className="field">
-            <span>{tr('Nome del contatore')}</span>
-            <input className="input" value={arg} onChange={(e) => setArg(e.target.value)} />
-          </label>
+          <NameField prefix="counter" label={tr('Nome del contatore')} value={arg} onChange={setArg} />
           <p className="muted small hint">
             {tr("Usa lo stesso nome nell'azione «Contatore» del tasto (o di altri tasti) per comandarlo.")}
           </p>
