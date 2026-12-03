@@ -8,6 +8,7 @@ import { showToast, useDeck } from '../state/store';
 import type { PluginInfo, PluginPackageInfo, PluginSetting } from '../types';
 import { Section } from './controls';
 import { PluginFieldInput } from './ExtraEditors';
+import { isMacHost } from '../lib/host';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -94,9 +95,13 @@ export function PluginsSection() {
         </button>
       </div>
       <p className="muted small hint">
-        {tr(
-          'Ogni plugin è una cartella con un file plugin.json in %APPDATA%\\PadNook\\plugins: la guida (PLUGIN.md) e un esempio sono già lì.',
-        )}
+        {isMacHost()
+          ? tr(
+              'Ogni plugin è una cartella con un file plugin.json in ~/Library/Application Support/PadNook/plugins: la guida (PLUGIN.md) e un esempio sono già lì.',
+            )
+          : tr(
+              'Ogni plugin è una cartella con un file plugin.json in %APPDATA%\\PadNook\\plugins: la guida (PLUGIN.md) e un esempio sono già lì.',
+            )}
       </p>
     </Section>
   );

@@ -1,6 +1,7 @@
 import { tr } from '../i18n';
 // Soundpad pages: pages that hold only sound keys, plus the audio routing settings (headphones + virtual mic).
 import { useEffect, useState } from 'react';
+import { isMacHost } from '../lib/host';
 import { request, updateProfile } from '../net/client';
 import { newId } from '../lib/platform';
 import { isDesktop } from '../lib/desktop';
@@ -285,6 +286,17 @@ export function SoundpadSettingsPanel() {
   };
 
   const realMics = st.inputs.filter((d) => !d.cable);
+
+  if (isMacHost())
+    return (
+      <Section title={tr('Soundpad: dove si sentono i suoni')}>
+        <p className="muted small hint">
+          {tr(
+            'Su Mac i suoni escono dall’uscita audio del Mac. Farli arrivare anche su Discord, nel microfono, non è ancora possibile: servirà un microfono virtuale come BlackHole.',
+          )}
+        </p>
+      </Section>
+    );
 
   return (
     <>

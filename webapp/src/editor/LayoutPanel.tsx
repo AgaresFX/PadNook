@@ -21,6 +21,7 @@ import { ColorField, OverrideBadge, Section, Segmented, Slider, Stepper, SubTabs
 import { Icon } from '../ui/Icon';
 import { AutomationsPanel } from './LogicEditor';
 import { LanguageSelect } from '../ui/LanguageSelect';
+import { isMacHost } from '../lib/host';
 
 type Scope = 'profile' | 'page';
 type Field = keyof Layout;
@@ -625,10 +626,15 @@ function AutoProfileSection() {
         </button>
       </div>
       <p className="muted small">
-        {tr(
-          "App in primo piano ora: {0}. Scrivi il nome del programma senza «.exe» (es. obs64, photoshop, chrome) o sceglilo dall'elenco. Il cambio automatico si può disattivare per ogni dispositivo dal menu.",
-          <b>{fgApp ?? '—'}</b>,
-        )}
+        {isMacHost()
+          ? tr(
+              "App in primo piano ora: {0}. Scrivi il nome dell'app (es. obs, photoshop, google chrome) o sceglila dall'elenco. Il cambio automatico si può disattivare per ogni dispositivo dal menu.",
+              <b>{fgApp ?? '—'}</b>,
+            )
+          : tr(
+              "App in primo piano ora: {0}. Scrivi il nome del programma senza «.exe» (es. obs64, photoshop, chrome) o sceglilo dall'elenco. Il cambio automatico si può disattivare per ogni dispositivo dal menu.",
+              <b>{fgApp ?? '—'}</b>,
+            )}
       </p>
     </Section>
   );

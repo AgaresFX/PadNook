@@ -11,6 +11,7 @@ import { IconPicker } from './pickers';
 import { LrParamField } from './LightroomEditor';
 import { HttpRequestFields, HttpTest, LIVE_TEMPLATES, TemplatePicker, liveHttpDefault } from './HttpEditor';
 import { Icon, type IconName } from '../ui/Icon';
+import { isMacHost } from '../lib/host';
 
 type Edit = (fn: (k: Key) => void) => void;
 
@@ -938,9 +939,13 @@ function SourceParams({
             onChange={(v) => editLive((l) => (v ? (l.sourceImage = true) : delete l.sourceImage))}
           />
           <p className="muted small hint">
-            {tr(
-              'Funziona con qualsiasi lettore che compare nei controlli multimediali di Windows (Spotify, YouTube nel browser, VLC…). {text} = titolo, {sub} = artista.',
-            )}
+            {isMacHost()
+              ? tr(
+                  'Su Mac funziona con Spotify e Musica (macOS chiede una volta il permesso di controllarli). {text} = titolo, {sub} = artista.',
+                )
+              : tr(
+                  'Funziona con qualsiasi lettore che compare nei controlli multimediali di Windows (Spotify, YouTube nel browser, VLC…). {text} = titolo, {sub} = artista.',
+                )}
           </p>
         </>
       );

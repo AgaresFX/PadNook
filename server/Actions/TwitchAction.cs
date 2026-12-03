@@ -242,7 +242,7 @@ public sealed class TwitchAction(TwitchService tw, Templating templating) : IAct
             try { Clipboard.SetText(text); }
             catch (Exception ex) { Log.Info($"Clipboard busy: {ex.Message}"); }
         });
-        t.SetApartmentState(ApartmentState.STA);
+        if (OperatingSystem.IsWindows()) t.SetApartmentState(ApartmentState.STA);
         t.Start();
         t.Join(2000);
     }

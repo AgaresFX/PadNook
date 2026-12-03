@@ -12,8 +12,17 @@ namespace PadNook.Core;
 /// </summary>
 public sealed class SecretStore
 {
+#if MACOS
+    // macOS: AES-GCM with a key kept in the user's Keychain (Platform/MacSecretKey.cs).
+    private const string Prefix = "aesgcm:";
+    private static byte[] Protect(byte[] data) => Platform.MacSecretKey.Protect(data);
+    private static byte[] Unprotect(byte[] data) => Platform.MacSecretKey.Unprotect(data);
+#else
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("PadNook.Secrets.v1");
     private const string Prefix = "dpapi:";
+    private static byte[] Protect(byte[] data) => ProtectedData.Protect(data, Entropy, DataProtectionScope.CurrentUser);
+    private static byte[] Unprotect(byte[] data) => ProtectedData.Unprotect(data, Entropy, DataProtectionScope.CurrentUser);
+#endif
 
     private readonly ConfigStore _config;
 
@@ -45,7 +54,7 @@ public sealed class SecretStore
         if (stored is null || !stored.StartsWith(Prefix, StringComparison.Ordinal)) return null;
         try
         {
-            var plain = ProtectedData.Unprotect(Convert.FromBase64String(stored[Prefix.Length..]), Entropy, DataProtectionScope.CurrentUser);
+            var plain = Unprotect(Convert.FromBase64String(stored[Prefix.Length..]));
             return Encoding.UTF8.GetString(plain);
         }
         catch (Exception ex) when (ex is CryptographicException or FormatException)
@@ -88,7 +97,7 @@ public sealed class SecretStore
     {
         if (value.Length > 8192) throw new ArgumentException(L.T("Valore troppo lungo"));
         var enc = Prefix + Convert.ToBase64String(
-            ProtectedData.Protect(Encoding.UTF8.GetBytes(value), Entropy, DataProtectionScope.CurrentUser));
+            Protect(Encoding.UTF8.GetBytes(value)));
         _config.UpdateSettings(s =>
         {
             var o = s["secrets"] as JsonObject ?? new JsonObject();

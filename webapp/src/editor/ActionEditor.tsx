@@ -25,6 +25,7 @@ import { LightroomActionEditor, lightroomDefault } from './LightroomEditor';
 import { PathInput } from './PathInput';
 import { KEY_GROUPS, KNOWN_KEYS, MODIFIERS, keyLabel } from './keys';
 import { IfActionEditor, VariableActionEditor } from './LogicEditor';
+import { modifierLabel, useMacHost } from '../lib/host';
 
 const TYPE_GROUPS: [string, [string, string][]][] = [
   [
@@ -154,6 +155,7 @@ export function ActionEditor({
   /** Run by the PC on its own (event rules): macros allowed, navigation (device-only) excluded. */
   serverOnly?: boolean;
 }) {
+  const mac = useMacHost();
   return (
     <div className="action-editor">
       <label className="field">
@@ -167,7 +169,7 @@ export function ActionEditor({
                 <optgroup key={group} label={group}>
                   {shown.map(([v, l]) => (
                     <option key={v} value={v}>
-                      {l}
+                      {mac && v === 'command' ? tr('Comando o script (Terminale)') : l}
                     </option>
                   ))}
                 </optgroup>
@@ -192,35 +194,54 @@ export function ActionEditor({
 
       {value?.type === 'command' && (
         <>
-          <Segmented
-            value={value.shell}
-            options={[
-              ['cmd', 'Prompt (cmd)'],
-              ['powershell', 'PowerShell'],
-            ]}
-            onChange={(shell) => onChange({ ...value, shell })}
-          />
+          {!mac && (
+            <Segmented
+              value={value.shell}
+              options={[
+                ['cmd', 'Prompt (cmd)'],
+                ['powershell', 'PowerShell'],
+              ]}
+              onChange={(shell) => onChange({ ...value, shell })}
+            />
+          )}
           <label className="field">
-            <span>{value.shell === 'powershell' ? tr('Script PowerShell') : tr('Comando')}</span>
+            <span>{!mac && value.shell === 'powershell' ? tr('Script PowerShell') : tr('Comando')}</span>
             <textarea
               className="input textarea mono"
               rows={4}
               value={value.command}
               onChange={(e) => onChange({ ...value, command: e.target.value })}
               placeholder={
-                value.shell === 'powershell' ? 'Get-Process | Sort-Object CPU -Descending | Select-Object -First 5' : 'shutdown /s /t 60'
+                mac
+                  ? 'open -a Safari https://example.com'
+                  : value.shell === 'powershell'
+                    ? 'Get-Process | Sort-Object CPU -Descending | Select-Object -First 5'
+                    : 'shutdown /s /t 60'
               }
             />
           </label>
-          <Toggle label={tr('Nascondi la finestra')} checked={value.hidden} onChange={(hidden) => onChange({ ...value, hidden })} />
+          <Toggle
+            label={mac ? tr('Senza finestra del Terminale') : tr('Nascondi la finestra')}
+            checked={value.hidden}
+            onChange={(hidden) => onChange({ ...value, hidden })}
+          />
           <label className="field">
             <span>{tr('Cartella di lavoro (facoltativa)')}</span>
-            <PathInput kind="folder" placeholder="%USERPROFILE%" value={value.cwd ?? ''} onChange={(cwd) => onChange({ ...value, cwd })} />
+            <PathInput
+              kind="folder"
+              placeholder={mac ? '~' : '%USERPROFILE%'}
+              value={value.cwd ?? ''}
+              onChange={(cwd) => onChange({ ...value, cwd })}
+            />
           </label>
           <p className="muted small">
             {value.hidden
-              ? tr('Il comando gira in background, senza finestra.')
-              : tr('La finestra resta aperta alla fine, così puoi leggere il risultato.')}
+              ? mac
+                ? tr('Il comando gira in background con zsh, senza finestra.')
+                : tr('Il comando gira in background, senza finestra.')
+              : mac
+                ? tr('Il comando si apre in una finestra del Terminale, così puoi leggere il risultato.')
+                : tr('La finestra resta aperta alla fine, così puoi leggere il risultato.')}
           </p>
         </>
       )}
@@ -240,7 +261,11 @@ export function ActionEditor({
             <PathInput
               kind="program"
               alsoFolder
-              placeholder={tr('C:\\Programmi\\App\\app.exe  ·  https://…  ·  %USERPROFILE%\\Documenti')}
+              placeholder={
+                mac
+                  ? tr('Safari  ·  /Applications/App.app  ·  https://…  ·  ~/Documents')
+                  : tr('C:\\Programmi\\App\\app.exe  ·  https://…  ·  %USERPROFILE%\\Documenti')
+              }
               value={value.target}
               onChange={(target) => onChange({ ...value, target })}
             />
@@ -329,6 +354,7 @@ function NavigateField({ value, onChange }: { value: Extract<Action, { type: 'na
 
 function HotkeyField({ keys, onChange }: { keys: string[]; onChange: (k: string[]) => void }) {
   const [recording, setRecording] = useState(false);
+  const mac = useMacHost();
   const mods = MODIFIERS.filter((m) => keys.includes(m));
   const main = keys.find((k) => !(MODIFIERS as readonly string[]).includes(k)) ?? '';
 
@@ -353,7 +379,9 @@ function HotkeyField({ keys, onChange }: { keys: string[]; onChange: (k: string[
     return () => window.removeEventListener('keydown', onKey, true);
   }, [recording]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const summary = keys.length ? keys.map((k) => ((MODIFIERS as readonly string[]).includes(k) ? k : keyLabel(k))).join(' + ') : '—';
+  const summary = keys.length
+    ? keys.map((k) => ((MODIFIERS as readonly string[]).includes(k) ? modifierLabel(k, mac) : keyLabel(k))).join(' + ')
+    : '—';
 
   return (
     <div className="hotkey">
@@ -366,7 +394,7 @@ function HotkeyField({ keys, onChange }: { keys: string[]; onChange: (k: string[
             className={`chip${mods.includes(m) ? ' on' : ''}`}
             onClick={() => onChange(build(mods.includes(m) ? mods.filter((x) => x !== m) : [...mods, m], main))}
           >
-            {m}
+            {modifierLabel(m, mac)}
           </button>
         ))}
       </div>
@@ -389,7 +417,11 @@ function HotkeyField({ keys, onChange }: { keys: string[]; onChange: (k: string[
         {recording ? tr('Premi la combinazione… (clic per annullare)') : tr('Registra dalla tastiera')}
       </button>
       <p className="muted small">
-        {tr('Alcune combinazioni (come Ctrl+Alt+Canc o Win+L) sono riservate da Windows e non possono essere inviate.')}
+        {mac
+          ? tr(
+              'Su Mac PadNook deve poter controllare il Mac: icona di PadNook nella barra dei menu → Consenti il controllo del Mac. Alcune combinazioni di sistema non si possono inviare.',
+            )
+          : tr('Alcune combinazioni (come Ctrl+Alt+Canc o Win+L) sono riservate da Windows e non possono essere inviate.')}
       </p>
     </div>
   );

@@ -10,3 +10,7 @@ dist-nuovo/
 *.tsbuildinfo
 .devdata/
 Thumbs.db
+mac-shell/server/
+xcuserdata/
+__pycache__/
+*.zip

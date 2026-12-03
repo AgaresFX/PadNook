@@ -265,7 +265,11 @@ public sealed class LightroomClient : IDisposable
     public static string PluginFolder =>
         Environment.GetEnvironmentVariable("PADNOOK_DEV") == "1" && Environment.GetEnvironmentVariable("PADNOOK_DEV_LR_PLUGIN_DIR") is { Length: > 0 } dev
             ? dev
+#if MACOS
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "Adobe", "Lightroom", "Modules", "PadNook.lrplugin");
+#else
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Adobe", "Lightroom", "Modules", "PadNook.lrplugin");
+#endif
 
     public static bool PluginInstalled => File.Exists(Path.Combine(PluginFolder, "Info.lua"));
 

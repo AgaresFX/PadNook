@@ -1,0 +1,323 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		BD3690DECF75208E2D02B1EB /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D93AA01F61AF753BA39AAE6 /* AppDelegate.swift */; };
+		9FD5042B01D7ECF5D6734856 /* EditorWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E663EA0F4B976F4C6565FA9 /* EditorWindowController.swift */; };
+		728D471C7704DA7E10876C4A /* PairingWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA364C12E7BFF6A0DB921B4A /* PairingWindowController.swift */; };
+		76F2703CD89B7E4EB9751794 /* ServerProcess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DAC9D2BA68F4F7C28CAC170 /* ServerProcess.swift */; };
+		DAD10662C0189461B8F0000C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E275073EB4DA0F17C9EAA41E /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		C83D6E1110CFD46EE6B9FDD5 /* PadNook.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PadNook.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8D93AA01F61AF753BA39AAE6 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		5E663EA0F4B976F4C6565FA9 /* EditorWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorWindowController.swift; sourceTree = "<group>"; };
+		EA364C12E7BFF6A0DB921B4A /* PairingWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingWindowController.swift; sourceTree = "<group>"; };
+		1DAC9D2BA68F4F7C28CAC170 /* ServerProcess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerProcess.swift; sourceTree = "<group>"; };
+		E275073EB4DA0F17C9EAA41E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		680843EFC49D24C848D79B58 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		656180480BAEA94491693712 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		57674E4B188E87019095E54C = {
+			isa = PBXGroup;
+			children = (
+				124C60D5742DE34735211180 /* PadNook */,
+				E7FDB2A3AFACE226DF4DBA52 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E7FDB2A3AFACE226DF4DBA52 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C83D6E1110CFD46EE6B9FDD5 /* PadNook.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		124C60D5742DE34735211180 /* PadNook */ = {
+			isa = PBXGroup;
+			children = (
+				7960DD542F67269F0CF03BB1 /* Sources */,
+				E275073EB4DA0F17C9EAA41E /* Assets.xcassets */,
+				680843EFC49D24C848D79B58 /* Info.plist */,
+			);
+			path = PadNook;
+			sourceTree = "<group>";
+		};
+		7960DD542F67269F0CF03BB1 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				8D93AA01F61AF753BA39AAE6 /* AppDelegate.swift */,
+				5E663EA0F4B976F4C6565FA9 /* EditorWindowController.swift */,
+				EA364C12E7BFF6A0DB921B4A /* PairingWindowController.swift */,
+				1DAC9D2BA68F4F7C28CAC170 /* ServerProcess.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		71ADF4AF3E7A68F67A9975A2 /* PadNook */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B731DB354BAFD03D188C53DB /* Build configuration list for PBXNativeTarget "PadNook" */;
+			buildPhases = (
+				909A3F0FBEA4BDC88215E088 /* Sources */,
+				656180480BAEA94491693712 /* Frameworks */,
+				5A3381F89B18E335ACB58B29 /* Resources */,
+				0BAC784C12A4D6CF757FB7BB /* Embed server */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PadNook;
+			productName = PadNook;
+			productReference = C83D6E1110CFD46EE6B9FDD5 /* PadNook.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		FF77A71AB981457E22F5E9B5 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					71ADF4AF3E7A68F67A9975A2 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = 2290AF508815909F54C25FD3 /* Build configuration list for PBXProject "PadNook" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = it;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				it,
+				en,
+				Base,
+			);
+			mainGroup = 57674E4B188E87019095E54C;
+			productRefGroup = E7FDB2A3AFACE226DF4DBA52 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				71ADF4AF3E7A68F67A9975A2 /* PadNook */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		5A3381F89B18E335ACB58B29 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DAD10662C0189461B8F0000C /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		0BAC784C12A4D6CF757FB7BB /* Embed server */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed server";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nSRC=\"$SRCROOT/server\"\nDST=\"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/MacOS\"\n# Split download (two files under the 30 MB limit): the second part may still be in Downloads or on the Desktop.\n# Each split build has its own tag (PadNookServer.<tag>.part1/.part2), so an older part2 is never used.\nP1=$(ls \"$SRC\"/PadNookServer.*.part1 2>/dev/null | head -n 1 || true)\nif [ -n \"$P1\" ]; then\n  TAG=$(basename \"$P1\" .part1)\n  TAG=${TAG#PadNookServer.}\n  P2=\"\"\n  for d in \"$SRC\" \"$HOME/Downloads\" \"$HOME/Desktop\"; do\n    if [ -f \"$d/PadNookServer.$TAG.part2\" ]; then P2=\"$d/PadNookServer.$TAG.part2\"; break; fi\n  done\n  if [ -z \"$P2\" ]; then\n    echo \"error: manca PadNookServer.$TAG.part2: scaricalo nella cartella Download e premi di nuovo Run\"\n    exit 1\n  fi\n  cat \"$P1\" \"$P2\" > \"$SRC/PadNookServer\"\n  chmod +x \"$SRC/PadNookServer\"\n  rm -f \"$P1\"\nfi\nif [ ! -f \"$SRC/PadNookServer\" ]; then\n  echo \"error: manca mac-shell/server/PadNookServer: rigenera lo ZIP con build-mac.ps1\"\n  exit 1\nfi\nmkdir -p \"$DST\"\nIDENTITY=\"${EXPANDED_CODE_SIGN_IDENTITY:--}\"\nfor f in \"$SRC\"/*; do\n  n=$(basename \"$f\")\n  case \"$n\" in *.pdb|*.dbg|*.dSYM|*.part1|*.part2) continue;; esac\n  rm -rf \"$DST/$n\"\n  cp -R \"$f\" \"$DST/$n\"\n  xattr -cr \"$DST/$n\" 2>/dev/null || true\n  if [ \"$n\" = \"PadNookServer\" ] || [ \"${n##*.}\" = \"dylib\" ]; then\n    chmod +x \"$DST/$n\"\n    codesign --force --timestamp=none --sign \"$IDENTITY\" \"$DST/$n\"\n  fi\ndone\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		909A3F0FBEA4BDC88215E088 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BD3690DECF75208E2D02B1EB /* AppDelegate.swift in Sources */,
+				9FD5042B01D7ECF5D6734856 /* EditorWindowController.swift in Sources */,
+				728D471C7704DA7E10876C4A /* PairingWindowController.swift in Sources */,
+				76F2703CD89B7E4EB9751794 /* ServerProcess.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		DC793371EDA5613F745C7827 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		302531DA39913D7A6E56761E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		A24CE324D88D543D75FD3F89 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 3W97KFX8PN;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PadNook/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.21.0;
+				PRODUCT_BUNDLE_IDENTIFIER = it.agaresfx.padnook;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		FBD5D211ED9576F334623A94 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 3W97KFX8PN;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PadNook/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.21.0;
+				PRODUCT_BUNDLE_IDENTIFIER = it.agaresfx.padnook;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2290AF508815909F54C25FD3 /* Build configuration list for PBXProject "PadNook" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DC793371EDA5613F745C7827 /* Debug */,
+				302531DA39913D7A6E56761E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B731DB354BAFD03D188C53DB /* Build configuration list for PBXNativeTarget "PadNook" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A24CE324D88D543D75FD3F89 /* Debug */,
+				FBD5D211ED9576F334623A94 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = FF77A71AB981457E22F5E9B5 /* Project object */;
+}

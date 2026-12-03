@@ -5,6 +5,7 @@ import { refreshPcInfo } from '../net/client';
 import { ColorField, Section, Segmented, Toggle } from './controls';
 import { AppField, usePcInfo } from './ExtraEditors';
 import { LrParamField, lrLabel } from './LightroomEditor';
+import { isMacHost } from '../lib/host';
 
 type Edit = (fn: (k: Key) => void) => void;
 
@@ -70,7 +71,11 @@ export function DeviceField({
             set({ device: d?.id, deviceName: d?.name });
           }}
         >
-          <option value="">{tr('Predefinito di Windows{0}', def ? tr(' (ora: {0})', def.name) : '')}</option>
+          <option value="">
+            {isMacHost()
+              ? tr('Predefinito del Mac{0}', def ? tr(' (ora: {0})', def.name) : '')
+              : tr('Predefinito di Windows{0}', def ? tr(' (ora: {0})', def.name) : '')}
+          </option>
           {devices.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
@@ -83,7 +88,11 @@ export function DeviceField({
         </button>
       </div>
       <span className="muted small">
-        {cfg.device ? tr('Regola sempre questo dispositivo.') : tr('Segue il dispositivo predefinito, anche se lo cambi in Windows.')}
+        {cfg.device
+          ? tr('Regola sempre questo dispositivo.')
+          : isMacHost()
+            ? tr('Segue il dispositivo predefinito, anche se lo cambi nelle impostazioni del Mac.')
+            : tr('Segue il dispositivo predefinito, anche se lo cambi in Windows.')}
       </span>
     </label>
   );
@@ -107,7 +116,11 @@ export function SliderSections({ k, cfg, edit }: { k: Key; cfg: SliderConfig; ed
   return (
     <>
       <Section title={tr('Cosa regola')}>
-        <Segmented value={cfg.target} options={TARGETS} onChange={(target) => set({ target })} />
+        <Segmented
+          value={cfg.target}
+          options={isMacHost() ? TARGETS.filter(([t]) => t !== 'app' || cfg.target === 'app') : TARGETS}
+          onChange={(target) => set({ target })}
+        />
         {(cfg.target === 'vol' || cfg.target === 'mic') && <DeviceField cfg={cfg} set={set} />}
         {cfg.target === 'app' && <AppField label="App" value={cfg.app ?? ''} source="sessions" onChange={(app) => set({ app })} />}
         {cfg.target === 'lightroom' && (

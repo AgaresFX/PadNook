@@ -173,6 +173,7 @@ function handleMessage(m: ServerMsg) {
         profileId,
         pageStack: keep ? st.pageStack : [],
         hasPin: !!m.hasPin,
+        hostOs: m.os === 'mac' ? 'mac' : 'windows',
         unlocked: !!m.edit,
         // The desktop editor window is always in edit mode.
         editing: isDesktop ? !!m.edit : st.editing && !!m.edit,

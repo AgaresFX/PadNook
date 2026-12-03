@@ -187,6 +187,10 @@ public sealed class WebServer(WsHub hub, SecurityStore security, ImageStore imag
     {
         var target = Environment.ExpandEnvironmentVariables(raw).Trim().Trim('"');
         if (target.Length is 0 or > 1024 || target.Contains("://")) return null;
+#if MACOS
+        // Paths (also ~/…) and app names ("Safari"): ProgramIcon finds the app.
+        return Platform.MacLaunch.Expand(target);
+#else
         if (Path.IsPathFullyQualified(target)) return File.Exists(target) || Directory.Exists(target) ? target : null;
         if (target.IndexOfAny(['\\', '/']) >= 0) return null;
         var names = Path.HasExtension(target) ? [target] : new[] { target + ".exe", target };
@@ -203,6 +207,7 @@ public sealed class WebServer(WsHub hub, SecurityStore security, ImageStore imag
                 catch { /* bad PATH entry */ }
             }
         return null;
+#endif
     }
 
     private async Task<IResult> ProcessUploadAsync(HttpContext ctx)

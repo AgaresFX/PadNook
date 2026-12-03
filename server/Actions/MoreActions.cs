@@ -36,6 +36,20 @@ public sealed class CommandAction : IActionHandler
         var shell = J.Str(action["shell"]) ?? "cmd";
 
         ProcessStartInfo psi;
+#if MACOS
+        if (!hidden)
+        {
+            // Visible: a Terminal window runs the command and stays open.
+            var dir = J.Str(action["cwd"]) is { Length: > 0 } c ? MacLaunch.Expand(c) : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var script = $"cd {ShQuote(dir)} && {command}";
+            try { Mac.AppleScript($"tell application \"Terminal\"\nactivate\ndo script {Mac.AsQuote(script)}\nend tell"); }
+            catch (Exception ex) { throw new ActionException(L.F("Impossibile eseguire il comando: {0}", ex.Message)); }
+            return Task.CompletedTask;
+        }
+        psi = new ProcessStartInfo("/bin/zsh");
+        psi.ArgumentList.Add("-lc");
+        psi.ArgumentList.Add(command);
+#else
         if (shell == "powershell")
         {
             // -EncodedCommand avoids any quoting problem with the user's script.
@@ -48,12 +62,17 @@ public sealed class CommandAction : IActionHandler
             // /k keeps a visible window open so the output can be read.
             psi = new ProcessStartInfo("cmd.exe", (hidden ? "/c " : "/k ") + command);
         }
+#endif
 
         psi.UseShellExecute = false;
         psi.CreateNoWindow = hidden;
         var cwd = J.Str(action["cwd"]);
         psi.WorkingDirectory = !string.IsNullOrWhiteSpace(cwd)
+#if MACOS
+            ? MacLaunch.Expand(cwd)
+#else
             ? Environment.ExpandEnvironmentVariables(cwd)
+#endif
             : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
         try
@@ -67,6 +86,10 @@ public sealed class CommandAction : IActionHandler
         }
         return Task.CompletedTask;
     }
+
+#if MACOS
+    private static string ShQuote(string s) => "'" + s.Replace("'", "'\\''") + "'";
+#endif
 }
 
 /// <summary>Runs a sequence of actions with a delay after each step.</summary>

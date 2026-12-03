@@ -7,6 +7,7 @@ import { showToast, useDeck } from '../state/store';
 import type { HttpAction, HttpRequestSpec, LiveHttpConfig, LiveRule, LiveValue } from '../types';
 import { Section } from './controls';
 import { usePcInfo } from './ExtraEditors';
+import { isMacHost } from '../lib/host';
 
 const METHODS: HttpRequestSpec['method'][] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'];
 
@@ -64,10 +65,15 @@ export function SecretsSection() {
   return (
     <Section title={tr('Credenziali (solo su questo PC)')}>
       <p className="muted small hint">
-        {tr(
-          'Token, chiavi e URL segreti (webhook Discord, bot Telegram, Home Assistant…) restano cifrati sul PC con la protezione di Windows: non arrivano al telefono e non finiscono nei profili esportati. Nelle richieste HTTP scrivi {0} al loro posto.',
-          <code>{'{segreto:Nome}'}</code>,
-        )}
+        {isMacHost()
+          ? tr(
+              'Token, chiavi e URL segreti (webhook Discord, bot Telegram, Home Assistant…) restano cifrati sul Mac, con la chiave nel Portachiavi: non arrivano al telefono e non finiscono nei profili esportati. Nelle richieste HTTP scrivi {0} al loro posto.',
+              <code>{'{segreto:Nome}'}</code>,
+            )
+          : tr(
+              'Token, chiavi e URL segreti (webhook Discord, bot Telegram, Home Assistant…) restano cifrati sul PC con la protezione di Windows: non arrivano al telefono e non finiscono nei profili esportati. Nelle richieste HTTP scrivi {0} al loro posto.',
+              <code>{'{segreto:Nome}'}</code>,
+            )}
       </p>
       {names.map((n) => (
         <div key={n} className="secret-row">

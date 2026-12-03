@@ -5,7 +5,7 @@
 <h1 align="center">PadNook</h1>
 
 <p align="center">
-  A touch macro pad for your Windows PC, on the phone or tablet you already own<br>
+  A touch macro pad for your Windows PC or Mac, on the phone or tablet you already own<br>
   iPhone, iPad, Android or any browser · on your home network · no cloud, no account
 </p>
 
@@ -16,6 +16,7 @@
   <a href="https://buymeacoffee.com/agaresfx"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-donate-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee"></a>
   <br>
   <img src="https://img.shields.io/badge/PC-Windows%2010%20%7C%2011-0078D4?logo=windows&logoColor=white" alt="Windows 10 | 11">
+  <img src="https://img.shields.io/badge/Mac-macOS%2013%2B%20%C2%B7%20beta-555?logo=apple&logoColor=white" alt="macOS 13+ (beta)">
   <img src="https://img.shields.io/badge/pad-iPhone%20%7C%20iPad%20%7C%20Android%20%7C%20browser-555" alt="iPhone | iPad | Android | browser">
   <img src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white" alt=".NET 10">
   <img src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white" alt="React 19">
@@ -23,6 +24,7 @@
 
 <p align="center">
   <a href="../../releases/latest"><b>Download PadNook.exe</b></a> · Windows 10 and 11 · Free and open source<br>
+  <a href="#macos-beta"><b>PadNook for Mac</b></a> · beta · Apple Silicon, macOS 13 or later<br>
   <a href="https://agaresfx.github.io/PadNook/"><b>Try the interactive demo</b></a> · see how it works right in your browser
 </p>
 
@@ -52,7 +54,7 @@ Tap a key on your phone and the PC runs the action: a keyboard shortcut, a progr
 
 ## Requirements
 
-- A PC with **Windows 10 or 11** (64-bit).
+- A PC with **Windows 10 or 11** (64-bit), or a Mac with Apple Silicon and **macOS 13** or later ([beta](#macos-beta)).
 - A phone or tablet (**iPhone, iPad, Android**) on the **same Wi-Fi network** as the PC.
 
 ## Installation
@@ -76,6 +78,21 @@ Tap a key on your phone and the PC runs the action: a keyboard shortcut, a progr
      3. choose *Install app* from the **⋮** menu.
 
 > Windows may show the SmartScreen warning ("Windows protected your PC") because the exe is not signed: *More info → Run anyway*.
+
+## macOS (beta)
+
+PadNook also runs on the Mac as a small icon in the menu bar. The phone side is the same: same pad, same pairing, same editor.
+
+1. Download `PadNook-macOS-beta.zip` from the [releases page](../../releases/latest), unzip it and drag **PadNook.app** to *Applications*.
+2. The app is not signed by Apple, so macOS blocks the first launch. Open it once, then go to *System Settings → Privacy & Security* and press **Open Anyway**. On macOS 13 and 14, right click the app → *Open* also works.
+3. On first start PadNook asks to **control the Mac** (*Privacy & Security → Accessibility*). It needs this to send shortcuts, type text and move the mouse.
+4. Click the icon in the menu bar → *Connect a device* and scan the QR code, as on Windows.
+
+What works: keys, folders, pages and profiles, shortcuts, text and mouse, opening apps and URLs, media keys, volume and microphone, OBS, Twitch, Discord, HTTP requests, plugins and automatic profiles based on the app in front.
+
+Not yet on the Mac: Soundboard and Soundpad, per-app volume, automatic updates (download the new version from the releases page). Data is in `~/Library/Application Support/PadNook`.
+
+It is a beta: if something does not work, please [open an issue](../../issues) and say it is on macOS.
 
 ## Automatic updates
 
@@ -234,6 +251,7 @@ cd PadNook
 ```
 
 - `server/` – the Windows tray app (C#, .NET 10, ASP.NET Core Kestrel + WebSocket, WinForms, WebView2, NAudio).
+- `server-mac/` and `mac-shell/` – the macOS build: the same server compiled for `osx-arm64` with macOS platform code, inside a Swift menu bar app. `.uild-mac.ps1` writes `PadNook-macOS.zip`; on the Mac open `mac-shell/PadNook.xcodeproj` in Xcode and press Run.
 - `webapp/` – the pad and the editor (React 19 + TypeScript + Vite). `npm run dev` serves it with hot reload and proxies `/ws` to a running server.
 - `plugins/` – an example script plugin.
 - Developer notes (Italian): [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) – dev mode (`PADNOOK_DEV=1`), project layout, WebSocket protocol, how to add an action.
@@ -261,8 +279,9 @@ The names of other products are trademarks of their owners. PadNook is not affil
 # Italiano
 
 <p align="center">
-  Un macro pad touch per il PC Windows, sul telefono o sul tablet che hai già<br>
+  Un macro pad touch per il PC Windows o il Mac, sul telefono o sul tablet che hai già<br>
   <a href="../../releases/latest"><b>Scarica PadNook.exe</b></a> · Windows 10 e 11 · Gratuito e open source<br>
+  <a href="#macos-beta-1"><b>PadNook per Mac</b></a> · beta · Apple Silicon, macOS 13 o successivo<br>
   <a href="https://agaresfx.github.io/PadNook/?lang=it"><b>Prova la demo interattiva</b></a> · guarda come funziona direttamente nel browser
 </p>
 
@@ -280,7 +299,7 @@ Tocchi un tasto sul telefono e il PC esegue l'azione: una scorciatoia, un progra
 
 ## Requisiti
 
-- PC con **Windows 10 o 11** (64 bit).
+- PC con **Windows 10 o 11** (64 bit), oppure Mac con Apple Silicon e **macOS 13** o successivo ([beta](#macos-beta-1)).
 - Telefono o tablet (**iPhone, iPad, Android**) sulla **stessa rete Wi-Fi** del PC.
 
 ## Installazione
@@ -304,6 +323,21 @@ Tocchi un tasto sul telefono e il PC esegue l'azione: una scorciatoia, un progra
      3. dal menu **⋮** scegli *Installa app*.
 
 > Windows potrebbe mostrare l'avviso SmartScreen ("PC protetto") perché l'exe non è firmato: *Ulteriori informazioni → Esegui comunque*.
+
+## macOS (beta)
+
+PadNook funziona anche sul Mac, come piccola icona nella barra dei menu. Dal lato del telefono non cambia niente: stesso pannello, stesso accoppiamento, stesso editor.
+
+1. Scarica `PadNook-macOS-beta.zip` dalla [pagina delle release](../../releases/latest), decomprimilo e trascina **PadNook.app** in *Applicazioni*.
+2. L'app non è firmata da Apple, quindi macOS blocca il primo avvio. Aprila una volta, poi vai in *Impostazioni di Sistema → Privacy e sicurezza* e premi **Apri comunque**. Su macOS 13 e 14 funziona anche clic destro sull'app → *Apri*.
+3. Al primo avvio PadNook chiede di poter **controllare il Mac** (*Privacy e sicurezza → Accessibilità*): serve per inviare scorciatoie, scrivere testo e muovere il mouse.
+4. Clic sull'icona nella barra dei menu → *Collega un dispositivo* e inquadra il QR code, come su Windows.
+
+Cosa funziona: tasti, cartelle, pagine e profili, scorciatoie, testo e mouse, apertura di app e URL, tasti multimediali, volume e microfono, OBS, Twitch, Discord, richieste HTTP, plugin e profili automatici in base all'app in primo piano.
+
+Non ancora sul Mac: Soundboard e Soundpad, volume delle singole app, aggiornamenti automatici (la nuova versione si scarica dalla pagina delle release). I dati sono in `~/Library/Application Support/PadNook`.
+
+È una beta: se qualcosa non va, [apri una issue](../../issues) e scrivi che sei su macOS.
 
 ## Aggiornamenti automatici
 
@@ -461,7 +495,7 @@ cd PadNook
 .\build.ps1        # compila la webapp, la incorpora e crea dist\PadNook.exe
 ```
 
-`server/` è l'app Windows (C#, .NET 10), `webapp/` il pannello e l'editor (React 19 + TypeScript + Vite), `plugins/` un plugin di esempio. Note per sviluppatori: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Issue e pull request sono benvenute.
+`server/` è l'app Windows (C#, .NET 10), `webapp/` il pannello e l'editor (React 19 + TypeScript + Vite), `plugins/` un plugin di esempio. `server-mac/` e `mac-shell/` sono la versione per Mac: `.uild-mac.ps1` crea `PadNook-macOS.zip`, sul Mac si apre `mac-shell/PadNook.xcodeproj` in Xcode e si preme Run. Note per sviluppatori: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Issue e pull request sono benvenute.
 
 ## Sostieni PadNook
 

@@ -17,7 +17,11 @@ public static class DefaultConfig
             Key("k_volup", "Volume +", "🔊", "#1f4d3a", """{"type":"media","command":"volUp","step":5}"""),
             Key("k_desktop", "Desktop", "🖥️", "#2b2f3a", """{"type":"hotkey","keys":["Win","KeyD"]}"""),
             Key("k_taskmgr", L.T("Gestione attività"), "📊", "#2b2f3a", """{"type":"hotkey","keys":["Ctrl","Shift","Escape"]}"""),
+#if MACOS
+            Key("k_notepad", "TextEdit", "📝", "#2b2f3a", """{"type":"launch","target":"TextEdit"}"""),
+#else
             Key("k_notepad", L.T("Blocco note"), "📝", "#2b2f3a", """{"type":"launch","target":"notepad.exe"}"""),
+#endif
             Key("k_web", "Google", "🌐", "#2b2f3a", """{"type":"launch","target":"https://www.google.com"}"""),
         };
 

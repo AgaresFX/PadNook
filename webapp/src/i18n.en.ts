@@ -1525,4 +1525,47 @@ export const EN: Record<string, string> = {
   'Impostazioni salvate': 'Settings saved',
   'Salvato · lascia vuoto per non cambiarlo': 'Saved · leave empty to keep it',
   'Salva impostazioni': 'Save settings',
+  // macOS host
+  'Agisce sul microfono predefinito del Mac. Se non ha un comando di muto, PadNook porta il suo livello a zero.':
+    'Acts on the Mac’s default microphone. If it has no mute control, PadNook turns its level down to zero.',
+  "App in primo piano ora: {0}. Scrivi il nome dell'app (es. obs, photoshop, google chrome) o sceglila dall'elenco. Il cambio automatico si può disattivare per ogni dispositivo dal menu.":
+    'App in front now: {0}. Type the app name (e.g. obs, photoshop, google chrome) or pick it from the list. Automatic switching can be turned off per device from the menu.',
+  'Blocca lo schermo': 'Lock screen',
+  'Comando o script (Terminale)': 'Command or script (Terminal)',
+  'Esce dall’app come con ⌘Q: se c’è qualcosa da salvare te lo chiede.': 'Quits the app like ⌘Q: if something needs saving, it asks you.',
+  'Esci dall’account': 'Log out',
+  'Esci dall’app (premi per aprire, ripremi per uscire)': 'Quit the app (press to open, press again to quit)',
+  'File audio sul Mac (mp3, wav, m4a, aiff)': 'Audio file on the Mac (mp3, wav, m4a, aiff)',
+  'Il comando gira in background con zsh, senza finestra.': 'The command runs in the background with zsh, without a window.',
+  'Il comando si apre in una finestra del Terminale, così puoi leggere il risultato.':
+    'The command opens in a Terminal window, so you can read the result.',
+  'Il volume delle singole app non è ancora disponibile su Mac.': 'Per-app volume is not available on Mac yet.',
+  'Mostra la scrivania': 'Show desktop',
+  'Ogni plugin è una cartella con un file plugin.json in ~/Library/Application Support/PadNook/plugins: la guida (PLUGIN.md) e un esempio sono già lì.':
+    'Each plugin is a folder with a plugin.json file in ~/Library/Application Support/PadNook/plugins: the guide (PLUGIN.md) and an example are already there.',
+  'Per URL, file e cartelle indica l’app da controllare, altrimenti apre sempre.':
+    'For URLs, files and folders, name the app to check, otherwise it always opens.',
+  'Predefinito del Mac{0}': 'Mac default{0}',
+  'Riduci nel Dock': 'Minimize to the Dock',
+  'Safari  ·  /Applications/App.app  ·  https://…  ·  ~/Documents': 'Safari  ·  /Applications/App.app  ·  https://…  ·  ~/Documents',
+  'Safari o /Applications/App.app': 'Safari or /Applications/App.app',
+  'Segue il dispositivo predefinito, anche se lo cambi nelle impostazioni del Mac.':
+    'Follows the default device, even when you change it in the Mac’s settings.',
+  'Senza finestra del Terminale': 'No Terminal window',
+  'Spazio precedente': 'Previous Space',
+  'Spazio successivo': 'Next Space',
+  'Strumento Screenshot (⇧⌘5)': 'Screenshot tool (⇧⌘5)',
+  'Su Mac funziona con Spotify e Musica (macOS chiede una volta il permesso di controllarli). {text} = titolo, {sub} = artista.':
+    'On Mac it works with Spotify and Music (macOS asks once for permission to control them). {text} = title, {sub} = artist.',
+  'Su Mac i suoni escono dall’uscita audio del Mac, non nel microfono.':
+    'On Mac, sounds play on the Mac’s audio output, not into the microphone.',
+  'Su Mac i suoni escono dall’uscita audio del Mac. Farli arrivare anche su Discord, nel microfono, non è ancora possibile: servirà un microfono virtuale come BlackHole.':
+    'On Mac, sounds play on the Mac’s audio output. Sending them to Discord through the microphone is not possible yet: it will need a virtual microphone such as BlackHole.',
+  'Su Mac PadNook deve poter controllare il Mac: icona di PadNook nella barra dei menu → Consenti il controllo del Mac. Alcune combinazioni di sistema non si possono inviare.':
+    'On Mac, PadNook must be allowed to control the Mac: PadNook icon in the menu bar → Allow control of the Mac. Some system shortcuts can’t be sent.',
+  'Su Mac: nel Finder clic destro sul file, tieni premuto Opzione e scegli «Copia come nome di percorso», poi incolla qui.':
+    'On Mac: in the Finder, right-click the file, hold Option and choose “Copy as Pathname”, then paste here.',
+  'Token, chiavi e URL segreti (webhook Discord, bot Telegram, Home Assistant…) restano cifrati sul Mac, con la chiave nel Portachiavi: non arrivano al telefono e non finiscono nei profili esportati. Nelle richieste HTTP scrivi {0} al loro posto.':
+    'Tokens, keys and secret URLs (Discord webhooks, Telegram bots, Home Assistant…) stay encrypted on the Mac, with the key in the Keychain: they never reach the phone or exported profiles. In HTTP requests write {0} in their place.',
+  'nome dell’app, es. safari': 'app name, e.g. safari',
 };

@@ -23,6 +23,7 @@ import type {
 import { Segmented, Toggle } from './controls';
 import { PathInput } from './PathInput';
 import { isDesktop } from '../lib/desktop';
+import { hostGroups, useMacHost } from '../lib/host';
 import { Icon } from '../ui/Icon';
 import { ProcessPicker } from './ProcessPicker';
 
@@ -253,9 +254,13 @@ export const MEDIA_GROUPS: [string, [MediaCommand, string][]][] = [
 export function MediaEditor({ value, onChange }: { value: MediaAction; onChange: Change }) {
   const c = value.command;
   const isApp = c.startsWith('app');
+  const mac = useMacHost();
+  // macOS has no per-app volume without a virtual audio driver.
+  const groups = hostGroups(MEDIA_GROUPS, mac, ['appVolUp', 'appVolDown', 'appVolSet', 'appMute'], {}, c);
   return (
     <>
-      <Select label={tr('Comando')} value={c} groups={MEDIA_GROUPS} onChange={(command) => onChange({ ...value, command })} />
+      <Select label={tr('Comando')} value={c} groups={groups} onChange={(command) => onChange({ ...value, command })} />
+      {isApp && mac && <p className="muted small hint">{tr('Il volume delle singole app non è ancora disponibile su Mac.')}</p>}
       {isApp && (
         <AppField
           label={tr('App (nome del processo)')}
@@ -264,7 +269,9 @@ export function MediaEditor({ value, onChange }: { value: MediaAction; onChange:
           onChange={(app) => onChange({ ...value, app })}
         />
       )}
-      {isApp && <p className="muted small hint">{tr("L'app deve aver già riprodotto un suono per comparire nel mixer di Windows.")}</p>}
+      {isApp && !mac && (
+        <p className="muted small hint">{tr("L'app deve aver già riprodotto un suono per comparire nel mixer di Windows.")}</p>
+      )}
       {(c === 'volUp' || c === 'volDown' || c === 'appVolUp' || c === 'appVolDown') && (
         <Range label={tr('Passo')} value={value.step ?? 2} min={1} max={20} onChange={(step) => onChange({ ...value, step })} />
       )}
@@ -288,7 +295,11 @@ export function MediaEditor({ value, onChange }: { value: MediaAction; onChange:
             ]}
             onChange={(mode) => onChange({ ...value, mode })}
           />
-          <p className="muted small hint">{tr('Agisce sul microfono predefinito di Windows (quello delle comunicazioni).')}</p>
+          <p className="muted small hint">
+            {mac
+              ? tr('Agisce sul microfono predefinito del Mac. Se non ha un comando di muto, PadNook porta il suo livello a zero.')
+              : tr('Agisce sul microfono predefinito di Windows (quello delle comunicazioni).')}
+          </p>
         </>
       )}
       {c === 'output' && <OutputPicker value={value} onChange={onChange} />}
@@ -335,6 +346,7 @@ function OutputPicker({ value, onChange }: { value: MediaAction; onChange: Chang
 
 export function SoundEditor({ value, onChange }: { value: SoundAction; onChange: Change }) {
   const stop = value.command === 'stopAll';
+  const mac = useMacHost();
   return (
     <>
       <Select
@@ -354,17 +366,24 @@ export function SoundEditor({ value, onChange }: { value: SoundAction; onChange:
       {!stop && (
         <>
           <label className="field">
-            <span>{tr('File audio sul PC (mp3, wav, wma, m4a)')}</span>
+            <span>{mac ? tr('File audio sul Mac (mp3, wav, m4a, aiff)') : tr('File audio sul PC (mp3, wav, wma, m4a)')}</span>
             <PathInput
               kind="sound"
-              placeholder={isDesktop ? undefined : tr('%USERPROFILE%\\Music\\applauso.mp3')}
+              placeholder={isDesktop ? undefined : mac ? '~/Music/applauso.mp3' : tr('%USERPROFILE%\\Music\\applauso.mp3')}
               value={value.file}
               onChange={(file) => onChange({ ...value, file })}
             />
           </label>
           {!isDesktop && (
-            <p className="muted small hint">{tr('Su Windows: Maiusc + clic destro sul file → «Copia come percorso», poi incolla qui.')}</p>
+            <p className="muted small hint">
+              {mac
+                ? tr(
+                    'Su Mac: nel Finder clic destro sul file, tieni premuto Opzione e scegli «Copia come nome di percorso», poi incolla qui.',
+                  )
+                : tr('Su Windows: Maiusc + clic destro sul file → «Copia come percorso», poi incolla qui.')}
+            </p>
           )}
+          {mac && <p className="muted small hint">{tr('Su Mac i suoni escono dall’uscita audio del Mac, non nel microfono.')}</p>}
           <Range label="Volume" value={value.volume ?? 100} min={0} max={100} onChange={(volume) => onChange({ ...value, volume })} />
           <Select
             label={tr('Se il suono è già in riproduzione')}
@@ -436,15 +455,28 @@ export function systemDefault(command: SystemCommand): SystemAction {
   return { type: 'system', command, confirm: DANGEROUS.has(command) || undefined };
 }
 
+const SYSTEM_MAC: Record<string, string> = {
+  lock: tr('Blocca lo schermo'),
+  logoff: tr('Esci dall’account'),
+  snip: tr('Strumento Screenshot (⇧⌘5)'),
+  [tr('Desktop virtuali')]: 'Spaces',
+  desktopNext: tr('Spazio successivo'),
+  desktopPrev: tr('Spazio precedente'),
+  taskView: 'Mission Control',
+  showDesktop: tr('Mostra la scrivania'),
+};
+
 export function SystemEditor({ value, onChange }: { value: SystemAction; onChange: Change }) {
   const c = value.command;
   const info = usePcInfo();
+  const mac = useMacHost();
+  const groups = hostGroups(SYSTEM_GROUPS, mac, ['hibernate', 'desktopNew', 'desktopClose'], SYSTEM_MAC, c);
   return (
     <>
       <Select
         label={tr('Comando')}
         value={c}
-        groups={SYSTEM_GROUPS}
+        groups={groups}
         onChange={(command) => onChange({ ...systemDefault(command), ...pick(value, command) })}
       />
       {(DANGEROUS.has(c) || c === 'lock') && (
@@ -572,9 +604,11 @@ const REGIONS: [string, string][] = [
 
 export function WindowEditor({ value, onChange }: { value: WindowAction; onChange: Change }) {
   const c = value.command;
+  const mac = useMacHost();
+  const groups = hostGroups(WINDOW_GROUPS, mac, ['topmost'], { minimize: tr('Riduci nel Dock') }, c);
   return (
     <>
-      <Select label={tr('Comando')} value={c} groups={WINDOW_GROUPS} onChange={(command) => onChange({ ...value, command })} />
+      <Select label={tr('Comando')} value={c} groups={groups} onChange={(command) => onChange({ ...value, command })} />
       {c === 'snap' && (
         <Select
           label={tr('Zona')}
@@ -596,7 +630,7 @@ export function WindowEditor({ value, onChange }: { value: WindowAction; onChang
           <span>{tr('Se non è aperta, avvia (facoltativo)')}</span>
           <PathInput
             kind="program"
-            placeholder={tr('C:\\Programmi\\App\\app.exe')}
+            placeholder={mac ? tr('Safari o /Applications/App.app') : tr('C:\\Programmi\\App\\app.exe')}
             value={value.launch ?? ''}
             onChange={(launch) => onChange({ ...value, launch })}
           />
@@ -693,15 +727,27 @@ const IF_OPEN: [NonNullable<LaunchAction['ifOpen']>, string][] = [
 
 export function LaunchIfOpenFields({ value, onChange }: { value: LaunchAction; onChange: Change }) {
   const mode = value.ifOpen ?? 'new';
+  const mac = useMacHost();
   const exe = value.target.trim().replace(/^"|"$/g, '');
-  const isExe = /\.exe$/i.test(exe);
-  const guess = isExe ? (exe.split(/[\\/]/).pop() ?? '').replace(/\.exe$/i, '') : '';
+  // On a Mac an app bundle or an app name ("Safari") identifies the app.
+  const isExe = mac ? /\.app\/?$/i.test(exe) || (exe.length > 0 && !/[/:]/.test(exe)) : /\.exe$/i.test(exe);
+  const guess = isExe ? (exe.replace(/\/$/, '').split(/[\\/]/).pop() ?? '').replace(mac ? /\.app$/i : /\.exe$/i, '').toLowerCase() : '';
   return (
     <>
       <Select
         label={tr('Se è già aperto')}
         value={mode}
-        groups={[['', IF_OPEN]]}
+        groups={[
+          [
+            '',
+            mac
+              ? IF_OPEN.map(([v, l]): [typeof v, string] => [
+                  v,
+                  v === 'close' ? tr('Esci dall’app (premi per aprire, ripremi per uscire)') : l,
+                ])
+              : IF_OPEN,
+          ],
+        ]}
         onChange={(ifOpen) => onChange({ ...value, ifOpen: ifOpen === 'new' ? undefined : ifOpen })}
       />
       {mode !== 'new' && (
@@ -710,17 +756,21 @@ export function LaunchIfOpenFields({ value, onChange }: { value: LaunchAction; o
             label={isExe ? tr('App da controllare (facoltativo)') : tr('App da controllare')}
             value={value.app ?? ''}
             source="apps"
-            placeholder={guess || tr('nome del processo, es. notepad')}
+            placeholder={guess || (mac ? tr('nome dell’app, es. safari') : tr('nome del processo, es. notepad'))}
             onChange={(app) => onChange({ ...value, app: app || undefined })}
           />
           {!isExe && !value.app && (
             <p className="muted small hint">
-              {tr('Per URL, cartelle, collegamenti o app dello Store indica il processo da controllare, altrimenti apre sempre.')}
+              {mac
+                ? tr('Per URL, file e cartelle indica l’app da controllare, altrimenti apre sempre.')
+                : tr('Per URL, cartelle, collegamenti o app dello Store indica il processo da controllare, altrimenti apre sempre.')}
             </p>
           )}
           {mode === 'close' && (
             <p className="muted small">
-              {tr('Chiude tutte le finestre dell’app, come con la X: se c’è qualcosa da salvare te lo chiede.')}
+              {mac
+                ? tr('Esce dall’app come con ⌘Q: se c’è qualcosa da salvare te lo chiede.')
+                : tr('Chiude tutte le finestre dell’app, come con la X: se c’è qualcosa da salvare te lo chiede.')}
             </p>
           )}
         </>

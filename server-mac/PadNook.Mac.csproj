@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    macOS build of the PadNook server. It compiles the shared sources of ..\server (actions, live services,
+    integrations, web server) and replaces the Windows-only parts (Platform, Tray, installer) with the
+    macOS implementations in this folder. The menu bar app (mac-shell) starts this program.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>osx-arm64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>PadNook</RootNamespace>
+    <AssemblyName>PadNookServer</AssemblyName>
+    <Version>1.21.0</Version>
+    <Product>PadNook</Product>
+    <DefineConstants>$(DefineConstants);MACOS</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
+    <SatelliteResourceLanguages>it;en</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" Version="10.0.0" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="**\*.cs" Exclude="bin\**;obj\**" />
+    <Compile Include="..\server\**\*.cs" LinkBase="shared"
+             Exclude="..\server\bin\**;..\server\obj\**;..\server\Platform\**;..\server\Tray\**;..\server\Program.cs;..\server\Core\Installer.cs;..\server\Core\Updater.cs;..\server\Live\MediaWatcher.cs" />
+    <!-- Keep the Windows resource names, so the shared code finds them unchanged. -->
+    <EmbeddedResource Include="..\server\wwwroot\**\*" LinkBase="wwwroot" />
+    <EmbeddedResource Include="..\server\Legal\*.md" LinkBase="Legal" />
+    <EmbeddedResource Include="..\server\Lightroom\plugin\*.lua" LinkBase="Lightroom\plugin" />
+  </ItemGroup>
+
+</Project>

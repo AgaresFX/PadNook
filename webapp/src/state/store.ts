@@ -37,6 +37,8 @@ export interface DeckState {
   pageStack: string[];
 
   hasPin: boolean;
+  /** Operating system of the PC running PadNook (from the welcome message). */
+  hostOs: 'windows' | 'mac';
   unlocked: boolean;
   editing: boolean;
   selectedKeyId: string | null;
@@ -79,6 +81,7 @@ export const useDeck = create<DeckState>(() => ({
   profileId: null,
   pageStack: [],
   hasPin: false,
+  hostOs: 'windows',
   unlocked: false,
   editing: false,
   selectedKeyId: null,

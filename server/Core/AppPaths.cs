@@ -10,7 +10,12 @@ public sealed class AppPaths
     public string LogsDir => Path.Combine(Root, "logs");
 
     public static string DefaultRoot =>
+#if MACOS
+        // ~/Library/Application Support/PadNook
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "PadNook");
+#else
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PadNook");
+#endif
 
     public AppPaths()
     {

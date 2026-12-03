@@ -39,9 +39,18 @@ public sealed class LaunchAction : IActionHandler
         {
             var app = J.Str(action["app"]);
             if (string.IsNullOrWhiteSpace(app) && target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) app = target;
+#if MACOS
+            // An app bundle or an app name identifies the app to check.
+            if (string.IsNullOrWhiteSpace(app) && !target.Contains("://") && (target.TrimEnd('/').EndsWith(".app", StringComparison.OrdinalIgnoreCase) || !target.Contains('/')))
+                app = target;
+#endif
             if (!string.IsNullOrWhiteSpace(app) && WindowControl.HandleAlreadyOpen(app, ifOpen)) return Task.CompletedTask;
         }
 
+#if MACOS
+        MacLaunch.Open(target, J.Str(action["args"]));
+        return Task.CompletedTask;
+#else
         var psi = new ProcessStartInfo(target) { UseShellExecute = true };
         var args = J.Str(action["args"]);
         if (!string.IsNullOrWhiteSpace(args)) psi.Arguments = Environment.ExpandEnvironmentVariables(args);
@@ -61,6 +70,7 @@ public sealed class LaunchAction : IActionHandler
             throw new ActionException(L.F("Impossibile aprire \"{0}\": {1}", target, ex.Message));
         }
         return Task.CompletedTask;
+#endif
     }
 }
 

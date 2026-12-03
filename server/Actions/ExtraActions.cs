@@ -39,6 +39,15 @@ public sealed class SystemAction : IActionHandler
             case "screenshot":
                 SystemControl.Screenshot(J.Str(action["area"]) ?? "all", J.Str(action["target"]) ?? "file", J.Str(action["folder"]));
                 break;
+#if MACOS
+            // macOS equivalents: screenshot tool ⇧⌘5, Spaces ⌃←/⌃→, Mission Control ⌃↑, desktop F11 (fn+F11).
+            case "snip": await Win32Input.SendChordAsync(["Shift", "Meta", "Digit5"]); break;
+            case "desktopNext": await Win32Input.SendChordAsync(["Ctrl", "ArrowRight"]); break;
+            case "desktopPrev": await Win32Input.SendChordAsync(["Ctrl", "ArrowLeft"]); break;
+            case "taskView": await Win32Input.SendChordAsync(["Ctrl", "ArrowUp"]); break;
+            case "showDesktop": await Win32Input.SendChordAsync(["F11"]); break;
+            case "desktopNew" or "desktopClose": throw new ActionException(L.T("Non disponibile su Mac"));
+#else
             case "snip": await Win32Input.SendChordAsync(["Win", "Shift", "KeyS"]); break;
             case "desktopNext": await Win32Input.SendChordAsync(["Ctrl", "Win", "ArrowRight"]); break;
             case "desktopPrev": await Win32Input.SendChordAsync(["Ctrl", "Win", "ArrowLeft"]); break;
@@ -46,6 +55,7 @@ public sealed class SystemAction : IActionHandler
             case "desktopClose": await Win32Input.SendChordAsync(["Ctrl", "Win", "F4"]); break;
             case "taskView": await Win32Input.SendChordAsync(["Win", "Tab"]); break;
             case "showDesktop": await Win32Input.SendChordAsync(["Win", "KeyD"]); break;
+#endif
             case "brightnessUp": await Task.Run(() => SystemControl.ChangeBrightness(step, null)); break;
             case "brightnessDown": await Task.Run(() => SystemControl.ChangeBrightness(-step, null)); break;
             case "brightnessSet":

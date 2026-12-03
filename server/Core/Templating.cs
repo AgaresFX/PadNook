@@ -92,7 +92,7 @@ public sealed partial class Templating(LiveStateStore state, SecretStore secrets
             try { if (Clipboard.ContainsText()) text = Clipboard.GetText(); }
             catch { /* busy clipboard: empty text */ }
         });
-        t.SetApartmentState(ApartmentState.STA);
+        if (OperatingSystem.IsWindows()) t.SetApartmentState(ApartmentState.STA);
         t.Start();
         t.Join(2000);
         return text.Length > 4000 ? text[..4000] : text;
