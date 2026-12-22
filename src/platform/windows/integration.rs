@@ -70,14 +70,17 @@ pub fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
 
 const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const RUN_VALUE: &str = "PadNook-rs";
+/// Run value and mutex of the classic (C#) PadNook.
+const CLASSIC_RUN_VALUE: &str = "PadNook";
+const CLASSIC_MUTEX: &str = "Local\\PadNook.SingleInstance";
 
 fn exe_path() -> String {
     std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default()
 }
 
-fn read_run_value() -> Option<String> {
+fn read_run_value(value: &str) -> Option<String> {
     let key = wide(RUN_KEY);
-    let name = wide(RUN_VALUE);
+    let name = wide(value);
     let mut buf = vec![0u16; 2048];
     let mut size = (buf.len() * 2) as u32;
     let r = unsafe {
@@ -91,7 +94,41 @@ fn read_run_value() -> Option<String> {
 }
 
 pub fn autostart_enabled() -> bool {
-    read_run_value().is_some_and(|s| s.to_lowercase().contains(&exe_path().to_lowercase()))
+    run_value_is_this_exe(RUN_VALUE)
+}
+
+fn run_value_is_this_exe(value: &str) -> bool {
+    read_run_value(value).is_some_and(|s| s.to_lowercase().contains(&exe_path().to_lowercase()))
+}
+
+/// The classic PadNook starts with Windows (checked by the exe that took its place).
+pub fn classic_autostart_enabled() -> bool {
+    run_value_is_this_exe(CLASSIC_RUN_VALUE)
+}
+
+pub fn remove_classic_autostart() {
+    let (key, name) = (wide(RUN_KEY), wide(CLASSIC_RUN_VALUE));
+    let _ = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr()), PCWSTR(name.as_ptr())) };
+}
+
+/// Waits for the classic PadNook to close. False if it is still running after the timeout.
+pub fn wait_classic_exit(timeout: Duration) -> bool {
+    let end = std::time::Instant::now() + timeout;
+    let name = wide(CLASSIC_MUTEX);
+    loop {
+        unsafe {
+            let Ok(m) = CreateMutexW(None, false, PCWSTR(name.as_ptr())) else { return false };
+            let running = GetLastError() == ERROR_ALREADY_EXISTS;
+            let _ = CloseHandle(m);
+            if !running {
+                return true;
+            }
+        }
+        if std::time::Instant::now() > end {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
 }
 
 pub fn set_autostart(enabled: bool) {

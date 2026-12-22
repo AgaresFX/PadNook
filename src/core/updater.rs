@@ -10,7 +10,7 @@ use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub const REPO: &str = "AgaresFX/PadNook-rs";
+pub const REPO: &str = "AgaresFX/PadNook";
 const INTERVAL: Duration = Duration::from_secs(6 * 3600);
 
 #[derive(Clone, Debug)]

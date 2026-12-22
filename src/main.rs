@@ -42,6 +42,10 @@ fn main() {
         if has("--install") {
             std::process::exit(if install::install_now(false) { 0 } else { 1 });
         }
+        // The updater of the classic (C#) PadNook put this exe in its own folder: move to the Rust install.
+        if !dev && install::is_classic_install() && install::take_over_classic() {
+            return;
+        }
         if !dev && !install::is_running_installed() && !has("--restart") && !autostart {
             // PadNook-Setup.exe is the same exe under another name: it only offers to install.
             let setup = has("--setup") || std::env::current_exe().ok().and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase().contains("setup"))).unwrap_or(false);
@@ -72,7 +76,7 @@ fn main() {
     });
     instance.on_exit_request(|| ui::post(ui::UiEvent::Quit));
 
-    let paths = core::paths::AppPaths::new();
+    let paths = core::paths::AppPaths::new(has("--from-classic"));
     core::log::init(&paths.logs_dir());
     log_info!("PadNook {} starting (data: {})", env!("CARGO_PKG_VERSION"), paths.root.display());
     let app = app::App::build(paths);
@@ -83,7 +87,7 @@ fn main() {
         install::cleanup_after_update();
         install::cleanup_setup_files();
         install::register(); // refresh the version shown in Settings → Apps
-        if has("--installed") {
+        if has("--installed") && !has("--no-autostart") {
             platform::set_autostart(true);
         }
     }

@@ -195,6 +195,10 @@ mod imp {
 
     /// Copies, registers and starts the installed copy.
     pub fn install_files() -> Result<(), String> {
+        install_and_start(&["--installed"])
+    }
+
+    fn install_and_start(args: &[&str]) -> Result<(), String> {
         let r = (|| -> Result<(), String> {
             stop_other_instances();
             let dir = install_dir();
@@ -210,7 +214,7 @@ mod imp {
             }
             register();
             log_info!("Installed to {}", dir.display());
-            Command::new(installed_exe()).arg("--installed").current_dir(&dir).spawn().map_err(|e| e.to_string())?;
+            Command::new(installed_exe()).args(args).current_dir(&dir).spawn().map_err(|e| e.to_string())?;
             Ok(())
         })();
         if let Err(e) = &r {
@@ -267,6 +271,51 @@ mod imp {
         }
     }
 
+    // ---- Classic (C#) PadNook -----------------------------------------------------------------
+
+    const CLASSIC_UNINSTALL_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PadNook";
+    const CLASSIC_SETTINGS_KEY: &str = "Software\\PadNook";
+
+    fn classic_dir() -> PathBuf {
+        dirs::data_local_dir().unwrap_or_default().join("Programs").join("PadNook")
+    }
+
+    /// This exe took the place of the classic one (its updater swaps PadNook.exe in place).
+    pub fn is_classic_install() -> bool {
+        same_path(&current_exe(), &classic_dir().join("PadNook.exe"))
+    }
+
+    /// Installs this edition in its own folder and removes the classic program. The classic data stay
+    /// in %APPDATA%\PadNook: the installed copy imports them. False if the install failed.
+    pub fn take_over_classic() -> bool {
+        // The classic PadNook saves its data while closing: import them only after it has exited.
+        if !crate::platform::wait_classic_exit(Duration::from_secs(20)) {
+            return false;
+        }
+        let mut args = vec!["--installed", "--from-classic", "--updated", env!("CARGO_PKG_VERSION")];
+        if !crate::platform::classic_autostart_enabled() {
+            args.push("--no-autostart");
+        }
+        if install_and_start(&args).is_err() {
+            return false;
+        }
+        crate::platform::remove_classic_autostart();
+        let _ = std::fs::remove_file(shortcut_path().with_file_name("PadNook.lnk"));
+        reg_delete_tree(CLASSIC_UNINSTALL_KEY);
+        reg_delete_tree(CLASSIC_SETTINGS_KEY);
+        remove_dir_after_exit(&classic_dir());
+        true
+    }
+
+    /// A running exe cannot delete itself: a hidden cmd removes the folder once this process has exited.
+    fn remove_dir_after_exit(dir: &Path) {
+        let _ = Command::new("cmd.exe")
+            .raw_arg(format!("/c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"{}\"", dir.display()))
+            .current_dir(std::env::temp_dir())
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn();
+    }
+
     // ---- Uninstall ----------------------------------------------------------------------------
 
     /// quiet: no questions, keeps the data, skips the firewall (needs admin) and the final message.
@@ -309,13 +358,7 @@ mod imp {
                 rfd::MessageDialog::new().set_title("PadNook").set_description(tr!("Alcuni dati non sono stati eliminati:\n{0}", e)).show();
             }
         }
-        // A running exe cannot delete itself: a hidden cmd removes the folder once this process has exited.
-        let dir = install_dir();
-        let _ = Command::new("cmd.exe")
-            .raw_arg(format!("/c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"{}\"", dir.display()))
-            .current_dir(std::env::temp_dir())
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn();
+        remove_dir_after_exit(&install_dir());
         if !quiet {
             rfd::MessageDialog::new().set_title("PadNook").set_description(tr!("PadNook è stato disinstallato.")).set_level(rfd::MessageLevel::Info).show();
         }

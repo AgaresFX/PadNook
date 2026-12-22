@@ -5,6 +5,9 @@
 
 use std::path::{Path, PathBuf};
 
+/// Default port of the classic PadNook.
+const CLASSIC_PORT: u16 = 8765;
+
 pub struct AppPaths {
     pub root: PathBuf,
     /// True when the data folder was just created (first run).
@@ -35,7 +38,9 @@ impl AppPaths {
         }
     }
 
-    pub fn new() -> Self {
+    /// from_classic: this copy replaces the classic PadNook, so the imported data keep its port
+    /// (the paired phones open that address).
+    pub fn new(from_classic: bool) -> Self {
         let override_dir = std::env::var("PADNOOK_DATA").ok().filter(|s| !s.trim().is_empty());
         let root = Self::data_root();
         let created = !root.join("config.json").exists();
@@ -44,7 +49,7 @@ impl AppPaths {
         if created && override_dir.is_none() {
             let legacy = base_dir().join("PadNook");
             if legacy.join("config.json").exists() {
-                imported = import_legacy(&legacy, &root);
+                imported = import_legacy(&legacy, &root, from_classic);
             }
         }
         let p = Self { root, created, imported };
@@ -58,32 +63,73 @@ fn base_dir() -> PathBuf {
     dirs::config_dir().unwrap_or_else(|| std::env::temp_dir())
 }
 
-/// Copies the classic PadNook data (config, devices, toggles, counters, images).
-fn import_legacy(from: &Path, to: &Path) -> bool {
+/// Copies the classic PadNook data (config, devices, toggles, counters, images, plugins).
+fn import_legacy(from: &Path, to: &Path, keep_port: bool) -> bool {
     let mut ok = false;
     for f in ["config.json", "security.json", "state.json", "live-state.json", "appvolumes.json"] {
         if std::fs::copy(from.join(f), to.join(f)).is_ok() {
             ok = true;
         }
     }
-    // The classic app keeps its port: this edition moves to the next one so both can run.
+    // Side by side, the classic app keeps its port and this edition moves to the next one so both can run.
+    let new_port = if keep_port { CLASSIC_PORT } else { crate::core::config::DEFAULT_PORT };
     let cfg = to.join("config.json");
     if let Ok(mut v) = std::fs::read_to_string(&cfg).map_err(|_| ()).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).map_err(|_| ())) {
         let port = v.pointer("/settings/port").and_then(serde_json::Value::as_i64);
-        if port.is_none() || port == Some(8765) {
+        if port.is_none() || port == Some(CLASSIC_PORT as i64) {
             if let Some(s) = v.get_mut("settings").and_then(serde_json::Value::as_object_mut) {
-                s.insert("port".into(), serde_json::json!(crate::core::config::DEFAULT_PORT));
+                s.insert("port".into(), serde_json::json!(new_port));
                 let _ = std::fs::write(&cfg, serde_json::to_string_pretty(&v).unwrap_or_default());
             }
         }
     }
-    let src = from.join("images");
-    let dst = to.join("images");
-    if let Ok(rd) = std::fs::read_dir(&src) {
-        let _ = std::fs::create_dir_all(&dst);
-        for e in rd.flatten() {
-            let _ = std::fs::copy(e.path(), dst.join(e.file_name()));
-        }
+    for d in ["images", "plugins"] {
+        copy_dir(&from.join(d), &to.join(d));
     }
     ok
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    let Ok(rd) = std::fs::read_dir(from) else { return };
+    let _ = std::fs::create_dir_all(to);
+    for e in rd.flatten() {
+        let dst = to.join(e.file_name());
+        if e.path().is_dir() {
+            copy_dir(&e.path(), &dst);
+        } else {
+            let _ = std::fs::copy(e.path(), dst);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn import(name: &str, config: &str, keep_port: bool) -> (PathBuf, i64) {
+        let base = std::env::temp_dir().join(format!("padnook-import-{name}-{}", std::process::id()));
+        let (from, to) = (base.join("from"), base.join("to"));
+        std::fs::create_dir_all(from.join("plugins/cpu")).unwrap();
+        std::fs::create_dir_all(&to).unwrap();
+        std::fs::write(from.join("config.json"), config).unwrap();
+        std::fs::write(from.join("plugins/cpu/plugin.json"), "{}").unwrap();
+        assert!(import_legacy(&from, &to, keep_port));
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(to.join("config.json")).unwrap()).unwrap();
+        (base, v["settings"]["port"].as_i64().unwrap())
+    }
+
+    #[test]
+    fn import_port_and_plugins() {
+        for (name, config, keep, port) in [
+            ("a", r#"{"settings":{"port":8765}}"#, true, 8765),
+            ("b", r#"{"settings":{}}"#, true, 8765),
+            ("c", r#"{"settings":{"port":8765}}"#, false, 8766),
+            ("d", r#"{"settings":{"port":9000}}"#, false, 9000),
+        ] {
+            let (base, got) = import(name, config, keep);
+            assert_eq!(got, port, "{config} keep={keep}");
+            assert!(base.join("to/plugins/cpu/plugin.json").is_file());
+            let _ = std::fs::remove_dir_all(base);
+        }
+    }
 }
