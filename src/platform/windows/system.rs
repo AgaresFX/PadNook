@@ -150,7 +150,7 @@ pub fn run_hidden(exe: &str, args: &str, timeout: Duration) -> Option<(i32, Stri
     Some((code, String::from_utf8_lossy(&bytes).to_string()))
 }
 
-fn powershell(script: &str) -> Option<String> {
+pub(super) fn powershell(script: &str) -> Option<String> {
     let utf16: Vec<u8> = script.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
     let encoded = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, utf16);
     let (code, out) = run_hidden("powershell.exe", &format!("-NoProfile -NonInteractive -EncodedCommand {encoded}"), Duration::from_secs(10))?;

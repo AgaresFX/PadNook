@@ -15,6 +15,8 @@ const ACTIONS: &[(&str, &str, &str, &str)] = &[
         "{ type:'macro', steps: { action: Action, delayMs: number }[] }"),
     ("launch", "programs", "Opens a program, file, folder or URL.",
         "{ type:'launch', target: string, args?: string, cwd?: string, ifOpen?:'new'|'focus'|'close', app?: string }"),
+    ("workspace", "programs", "Opens a set of programs, sites, files and folders together (skipOpen: leave out what is already open, default true).",
+        "{ type:'workspace', items: { kind:'app'|'url'|'file'|'folder', target: string, args?: string, name?: string, app?: browser process for sites, place?: { monitor: 1-based, x, y, w, h, max?: boolean } }[], skipOpen?: boolean } — place: where the window goes (x/y relative to the monitor work area); an open window is moved there"),
     ("window", "programs", "Window management.",
         "{ type:'window', command:'maximize'|'minimize'|'restore'|'toggleMax'|'close'|'focus'|'topmost'|'nextMonitor'|'snap'|'move', app?: string, launch?: string, region?: string, monitor?, x?, y?, w?, h? }"),
     ("system", "programs", "Lock, sleep, shutdown, screenshots, virtual desktops, brightness.",
@@ -53,7 +55,7 @@ pub fn describe(os: &str) -> Value {
         .collect();
 
     let mut notes: Vec<String> = vec![
-        "A key is { id, kind, span:{w,h}, pos:{portrait?:{r,c}, landscape?:{r,c}}, style:{ label:{text,size,color,position:'top'|'center'|'bottom'|'hidden',align?,bold?}, icon:{kind:'none'|'emoji'|'lucide'|'image', value, color?, scale?}, bg:{color} }, onPress, onLongPress, onDoubleTap?, longPressMs?, doubleTapMs? }.".to_string(),
+        "A key is { id, kind, span:{w,h}, pos:{portrait?:{r,c}, landscape?:{r,c}}, style:{ label:{text,size,color,position:'top'|'center'|'bottom'|'hidden',align?,bold?,font?: font family name}, icon:{kind:'none'|'emoji'|'lucide'|'image', value, color?, scale?}, bg:{color} }, onPress, onLongPress, onDoubleTap?, longPressMs?, doubleTapMs? }.".to_string(),
         "Lucide icon names are PascalCase (Play, Volume2, Mic, Camera, Folder, ArrowLeft…). Colors are #rrggbb.".into(),
         "Keys without a position for an orientation are placed in the first free cells, like on the devices.".into(),
         "Pages of kind 'soundpad' accept only action keys that play a sound or navigate.".into(),
@@ -80,6 +82,9 @@ pub fn describe(os: &str) -> Value {
     ];
     if app_volume(os) {
         sources.push("appvol:PROCESS");
+    }
+    if os == "windows" {
+        sources.extend(["gpu", "gpu.temp", "vram", "cpu.temp (needs HWiNFO with shared memory on)", "net.down", "net.up", "disk:LETTER (e.g. disk:C)"]);
     }
 
     json!({

@@ -29,6 +29,16 @@ pub struct ForegroundApp {
     pub title: String,
 }
 
+/// One reading of the main GPU (PC monitor keys). Memory in GB, temperature in °C.
+#[derive(Clone, Debug)]
+pub struct GpuStats {
+    pub name: String,
+    pub load: f64,
+    pub vram_used: f64,
+    pub vram_total: f64,
+    pub temp: Option<f64>,
+}
+
 /// Window "move" command: monitor index (0 = the window's own) and offset/size in its work area.
 #[derive(Clone, Copy, Debug)]
 pub struct Placement {

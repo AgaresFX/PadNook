@@ -436,6 +436,31 @@ impl Hub {
                 .unwrap_or(json!([]));
                 s.send(json!({ "t": "processes", "rid": rid, "items": items }));
             }
+            "edit.fonts" => {
+                let fonts = tokio::task::spawn_blocking(platform::font_families).await.unwrap_or_default();
+                s.send(json!({ "t": "fonts", "rid": rid, "fonts": fonts }));
+            }
+            "edit.workspace.capture" => {
+                let items = tokio::task::spawn_blocking(|| {
+                    platform::com_init();
+                    crate::core::workspace::capture()
+                })
+                .await
+                .unwrap_or(json!([]));
+                s.send(json!({ "t": "workspace", "rid": rid, "items": items }));
+            }
+            "edit.workspace.place" => {
+                let item = msg.get("item").cloned().unwrap_or(Value::Null);
+                let r = tokio::task::spawn_blocking(move || {
+                    platform::com_init();
+                    crate::core::workspace::current_place(&item)
+                })
+                .await
+                .ok()
+                .flatten()
+                .unwrap_or(Value::Null);
+                s.send(json!({ "t": "workspace.place", "rid": rid, "place": r.get("place"), "app": r.get("app") }));
+            }
             "edit.window.bounds" => {
                 let a = msg.s("app").unwrap_or("").to_string();
                 let (p, mons) = tokio::task::spawn_blocking(move || (platform::current_placement(&a), platform::monitors())).await.unwrap_or((None, vec![]));

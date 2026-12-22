@@ -59,6 +59,9 @@ pub fn is_cable_name(name: &str) -> bool {
 
 // ---- Decoded sounds ---------------------------------------------------------------------------
 
+/// Memory kept for decoded sounds (about 5 minutes of 48 kHz stereo audio).
+const CACHE_BYTES: usize = 128 * 1024 * 1024;
+
 struct Decoded {
     rate: u32,
     channels: usize,
@@ -341,7 +344,8 @@ struct Engine {
     mic: Option<Mic>,
     mic_error: Option<String>,
     voices: Vec<Voice>,
-    cache: HashMap<PathBuf, (SystemTime, Arc<Decoded>)>,
+    /// Decoded sounds: file time, samples, last use. Capped by CACHE_BYTES (least recently used goes first).
+    cache: HashMap<PathBuf, (SystemTime, Arc<Decoded>, Instant)>,
     next_voice: AtomicU64,
 }
 
@@ -456,16 +460,23 @@ impl Engine {
 
     fn sound(&mut self, path: &Path) -> AResult<Arc<Decoded>> {
         let mtime = std::fs::metadata(path).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
-        if let Some((t, d)) = self.cache.get(path) {
+        if let Some((t, d, used)) = self.cache.get_mut(path) {
             if *t == mtime {
+                *used = Instant::now();
                 return Ok(d.clone());
             }
         }
         let d = Arc::new(decode(path)?);
-        if self.cache.len() >= 24 {
-            self.cache.clear();
+        self.cache.remove(path);
+        let size = |d: &Decoded| d.samples.len() * size_of::<f32>();
+        let mut total: usize = self.cache.values().map(|(_, d, _)| size(d)).sum();
+        while total + size(&d) > CACHE_BYTES {
+            let Some(oldest) = self.cache.iter().min_by_key(|(_, (_, _, used))| *used).map(|(p, _)| p.clone()) else { break };
+            if let Some((_, old, _)) = self.cache.remove(&oldest) {
+                total -= size(&old);
+            }
         }
-        self.cache.insert(path.to_path_buf(), (mtime, d.clone()));
+        self.cache.insert(path.to_path_buf(), (mtime, d.clone(), Instant::now()));
         Ok(d)
     }
 

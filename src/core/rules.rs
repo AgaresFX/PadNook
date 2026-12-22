@@ -14,7 +14,7 @@ pub const ORIENTATIONS: &[&str] = &["portrait", "landscape"];
 /// Every action type a profile may contain (also the ones of the classic PadNook, so its profiles stay valid).
 pub const ACTION_TYPES: &[&str] = &[
     "hotkey", "launch", "media", "navigate", "text", "command", "macro", "mouse", "discord", "sound", "system", "window", "counter", "timer", "obs",
-    "http", "twitch", "lightroom", "plugin", "variable", "if",
+    "http", "twitch", "lightroom", "plugin", "variable", "if", "workspace",
 ];
 
 /// Action types this edition cannot run yet: the editor keeps them, MCP does not create them.

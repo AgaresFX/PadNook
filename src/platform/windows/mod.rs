@@ -4,12 +4,15 @@ pub mod audio;
 pub mod input;
 mod integration;
 mod process;
+pub mod sysmon;
 mod system;
 mod window;
+mod workspace;
 
 pub use integration::*;
 pub use system::*;
 pub use window::*;
+pub use workspace::*;
 
 pub const OS: &str = "windows";
 

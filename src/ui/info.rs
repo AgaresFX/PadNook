@@ -85,8 +85,18 @@ impl InfoWindow {
             "code": code,
             "expiresInSec": expires.saturating_duration_since(Instant::now()).as_secs(),
             "status": status,
+            "noNet": self.ips.is_empty(),
         });
         let _ = self.webview.evaluate_script(&format!("window.padnookRender({state})"));
+    }
+
+    fn send_ips(&mut self, app: &App) {
+        let mut ips: Vec<String> = self.ips.iter().map(|(ip, n)| format!("{ip}  ({n})")).collect();
+        if ips.is_empty() {
+            ips.push(tr!("Nessuna rete locale trovata"));
+        }
+        let _ = self.webview.evaluate_script(&format!("window.padnookIps({})", json!(ips)));
+        self.render(app, false, None);
     }
 
     /// Returns true when the page asked to open the editor.
@@ -105,13 +115,16 @@ impl InfoWindow {
                     "copy": tr!("Copia indirizzo"),
                     "editor": tr!("Apri editor"),
                     "expiry": tr!("Valido ancora {0}:{1:D2} · si usa una sola volta"),
+                    "noNet": tr!("Il PC non è collegato a una rete locale. Collegalo al Wi-Fi o con un cavo alla stessa rete del telefono."),
+                    "rescan": tr!("Rileva di nuovo"),
                 });
-                let mut ips: Vec<String> = self.ips.iter().map(|(ip, n)| format!("{ip}  ({n})")).collect();
-                if ips.is_empty() {
-                    ips.push(tr!("Nessuna rete locale trovata"));
-                }
-                let _ = self.webview.evaluate_script(&format!("window.padnookInit({strings}, {})", json!(ips)));
-                self.render(app, false, None);
+                let _ = self.webview.evaluate_script(&format!("window.padnookInit({strings})"));
+                self.send_ips(app);
+            }
+            Some("rescan") => {
+                self.ips = lan_addresses();
+                self.selected = 0;
+                self.send_ips(app);
             }
             Some("size") => {
                 // Fit the window to the page (the text length depends on the language).

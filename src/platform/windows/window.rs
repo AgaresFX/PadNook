@@ -265,6 +265,49 @@ pub fn current_placement(app: &str) -> Option<Placement> {
     Some(Placement { monitor: i as i32 + 1, x: b.l - wa.l, y: b.t - wa.t, w: Some(b.w()), h: Some(b.h()) })
 }
 
+/// Visible windows of an app (topmost first), as handles.
+pub fn app_window_handles(app: &str) -> Vec<isize> {
+    find_all(app).into_iter().map(|h| h.0 as isize).collect()
+}
+
+/// Where a window is (Placement in its monitor's work area) and whether it is maximized. A maximized
+/// window gives its restored size, so it comes back to the same place when un-maximized.
+pub fn window_placement(handle: isize) -> Option<(Placement, bool)> {
+    let h = hwnd(handle);
+    unsafe {
+        if !IsWindow(Some(h)).as_bool() {
+            return None;
+        }
+    }
+    let max = unsafe { IsZoomed(h) }.as_bool();
+    let list = screens();
+    let i = screen_index_of(h, &list);
+    let wa = list.get(i)?.work;
+    let b = if max || unsafe { IsIconic(h) }.as_bool() {
+        // Restored rectangle, in workspace coordinates (relative to the work area of the primary monitor).
+        let mut wp = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+        unsafe { GetWindowPlacement(h, &mut wp) }.ok()?;
+        let r = wp.rcNormalPosition;
+        let prim = list.iter().find(|s| s.primary).map(|s| (s.work.l - s.bounds.l, s.work.t - s.bounds.t)).unwrap_or((0, 0));
+        Rect { l: r.left + prim.0, t: r.top + prim.1, r: r.right + prim.0, b: r.bottom + prim.1 }
+    } else {
+        visible_bounds(h)
+    };
+    Some((Placement { monitor: i as i32 + 1, x: b.l - wa.l, y: b.t - wa.t, w: Some(b.w()), h: Some(b.h()) }, max))
+}
+
+/// Moves a window to a Placement and maximizes it if asked.
+pub fn place_window(handle: isize, p: Placement, maximized: bool) -> AResult<()> {
+    let h = hwnd(handle);
+    move_to(h, p)?;
+    if maximized {
+        unsafe {
+            let _ = ShowWindow(h, SW_MAXIMIZE);
+        }
+    }
+    Ok(())
+}
+
 // ---- Commands -----------------------------------------------------------------------------------
 
 pub fn window_execute(command: &str, app: Option<&str>, launch: Option<&str>, region: Option<&str>, place: Option<Placement>) -> AResult<()> {

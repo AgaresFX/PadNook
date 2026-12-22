@@ -89,11 +89,14 @@ impl<T: ?Sized> Event<T> {
 /// Calls `flush` once, `delay` after the last `kick` (on its own thread).
 pub struct SaveTimer {
     tx: mpsc::Sender<()>,
+    flush: Arc<Mutex<dyn Fn() + Send>>,
 }
 
 impl SaveTimer {
     pub fn new(delay: Duration, flush: impl Fn() + Send + 'static) -> Self {
         let (tx, rx) = mpsc::channel::<()>();
+        let flush: Arc<Mutex<dyn Fn() + Send>> = Arc::new(Mutex::new(flush));
+        let f = flush.clone();
         std::thread::Builder::new()
             .name("save-timer".into())
             .spawn(move || {
@@ -104,20 +107,25 @@ impl SaveTimer {
                             Ok(()) => continue,
                             Err(mpsc::RecvTimeoutError::Timeout) => break,
                             Err(mpsc::RecvTimeoutError::Disconnected) => {
-                                flush();
+                                (f.lock())();
                                 return;
                             }
                         }
                     }
-                    flush();
+                    (f.lock())();
                 }
             })
             .expect("save thread");
-        Self { tx }
+        Self { tx, flush }
     }
 
     pub fn kick(&self) {
         let _ = self.tx.send(());
+    }
+
+    /// Saves now, on the calling thread (before exiting). Serialized with the delayed save.
+    pub fn flush_now(&self) {
+        (self.flush.lock())();
     }
 }
 

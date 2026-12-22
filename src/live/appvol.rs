@@ -1,9 +1,9 @@
-//! Per-app volume for apps that have no audio session yet. The OS only exposes an app's volume once
-//! it opens an audio stream, so a slider moved while the app is closed stores the level here as
-//! "pending"; as soon as the app's session appears, the level is applied. Pending entries survive
-//! restarts (appvolumes.json); the last observed level is kept in memory only.
+//! Per-app volume memory. The OS only exposes an app's volume while it has an audio session, so the
+//! level of every app slider is kept here and saved (appvolumes.json): a closed app's slider still
+//! shows its level. A level set while the app is closed is "pending" and applied as soon as the app's
+//! session appears; an app that reopens with a different level is brought back to the saved one.
 
-use super::{app_idle_value, v};
+use super::v;
 use crate::core::paths::AppPaths;
 use crate::platform::normalize_app;
 use crate::util::{JsonExt, write_atomic};
@@ -13,36 +13,63 @@ use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-pub struct AppVolumeMemory {
-    file: PathBuf,
-    inner: Mutex<(HashMap<String, (f32, bool)>, HashMap<String, (f32, bool)>)>, // (pending, last)
+#[derive(Clone, Copy)]
+struct Level {
+    volume: f32,
+    muted: bool,
+    pending: bool,
 }
 
-fn pending_value(e: (f32, bool)) -> Value {
-    let pct = (e.0 as f64 * 100.0).round();
-    v(if e.1 { tr!("Muto") } else { format!("{pct:.0}%") }).value(pct).state(e.1).sub(tr!("si applica all'avvio")).j()
+impl Level {
+    fn state(self) -> (f32, bool) {
+        (self.volume, self.muted)
+    }
+    fn same(self, st: (f32, bool)) -> bool {
+        (self.volume - st.0).abs() < 0.005 && self.muted == st.1
+    }
+}
+
+#[derive(Default)]
+struct Inner {
+    levels: HashMap<String, Level>,
+    /// Apps whose session was present at the last reading.
+    present: HashSet<String>,
+    /// Apps seen with a session since PadNook started.
+    seen: HashSet<String>,
+}
+
+pub struct AppVolumeMemory {
+    file: PathBuf,
+    inner: Mutex<Inner>,
+}
+
+fn level_value(volume: f32, muted: bool, sub: String) -> Value {
+    let pct = (volume as f64 * 100.0).round();
+    v(if muted { tr!("Muto") } else { format!("{pct:.0}%") }).value(pct).state(muted).sub(sub).j()
 }
 
 impl AppVolumeMemory {
     pub fn load(paths: &AppPaths) -> Self {
         let file = paths.root.join("appvolumes.json");
-        let mut pending = HashMap::new();
+        let mut levels = HashMap::new();
         if let Some(Value::Object(root)) = std::fs::read_to_string(&file).ok().and_then(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')).ok()) {
             for (app, o) in root {
                 if let Some(vol) = o.num("volume") {
-                    pending.insert(app, (vol.clamp(0.0, 1.0) as f32, o.bool_("muted").unwrap_or(false)));
+                    // Older files held only pending levels, without the flag.
+                    let pending = o.bool_("pending").unwrap_or(true);
+                    levels.insert(app, Level { volume: vol.clamp(0.0, 1.0) as f32, muted: o.bool_("muted").unwrap_or(false), pending });
                 }
             }
         }
-        Self { file, inner: Mutex::new((pending, HashMap::new())) }
+        Self { file, inner: Mutex::new(Inner { levels, ..Default::default() }) }
     }
 
     pub fn has_pending(&self) -> bool {
-        !self.inner.lock().0.is_empty()
+        self.inner.lock().levels.values().any(|l| l.pending)
     }
 
     pub fn pending_apps(&self) -> HashSet<String> {
-        self.inner.lock().0.keys().cloned().collect()
+        self.inner.lock().levels.iter().filter(|(_, l)| l.pending).map(|(k, _)| k.clone()).collect()
     }
 
     pub fn set_pending(&self, app: &str, volume: Option<f32>, toggle_mute: bool) -> Result<Value, String> {
@@ -51,45 +78,64 @@ impl AppVolumeMemory {
             return Err(tr!("Nessuna app configurata"));
         }
         let mut g = self.inner.lock();
-        let mut e = g.0.get(&key).or_else(|| g.1.get(&key)).copied().unwrap_or((1.0, false));
+        let mut e = g.levels.get(&key).copied().unwrap_or(Level { volume: 1.0, muted: false, pending: true });
         if let Some(vol) = volume {
-            e = (vol.clamp(0.0, 1.0), if vol > 0.0 { false } else { e.1 });
+            e.volume = vol.clamp(0.0, 1.0);
+            if vol > 0.0 {
+                e.muted = false;
+            }
         }
         if toggle_mute {
-            e.1 = !e.1;
+            e.muted = !e.muted;
         }
-        g.0.insert(key, e);
-        self.save(&g.0);
-        Ok(pending_value(e))
+        e.pending = true;
+        g.levels.insert(key, e);
+        self.save(&g.levels);
+        Ok(level_value(e.volume, e.muted, tr!("si applica all'avvio")))
     }
 
-    /// The app has a session with this state: returns a pending level to apply, else records it.
+    /// The app has a session with this state: returns a saved level to apply, else records the state.
     pub fn observe(&self, key: &str, state: (f32, bool)) -> Option<(f32, bool)> {
         let mut g = self.inner.lock();
-        if let Some(want) = g.0.remove(key) {
-            self.save(&g.0);
-            g.1.insert(key.to_string(), want);
-            return Some(want);
+        let reopened = g.present.insert(key.to_string()) && !g.seen.insert(key.to_string());
+        let saved = g.levels.get(key).copied();
+        if let Some(mut l) = saved {
+            if l.pending {
+                l.pending = false;
+                g.levels.insert(key.to_string(), l);
+                self.save(&g.levels);
+                return Some(l.state());
+            }
+            if l.same(state) {
+                return None;
+            }
+            if reopened {
+                return Some(l.state());
+            }
         }
-        g.1.insert(key.to_string(), state);
+        g.levels.insert(key.to_string(), Level { volume: state.0, muted: state.1, pending: false });
+        self.save(&g.levels);
         None
+    }
+
+    /// The app has no session at this reading.
+    pub fn absent(&self, key: &str) {
+        self.inner.lock().present.remove(key);
     }
 
     pub fn idle_value(&self, app: &str) -> Value {
         let key = normalize_app(app);
         let g = self.inner.lock();
-        if let Some(p) = g.0.get(&key) {
-            return pending_value(*p);
+        match g.levels.get(&key) {
+            Some(l) if l.pending => level_value(l.volume, l.muted, tr!("si applica all'avvio")),
+            Some(l) => level_value(l.volume, l.muted, tr!("non in riproduzione")),
+            None => level_value(1.0, false, tr!("non in riproduzione")),
         }
-        if let Some(l) = g.1.get(&key) {
-            let pct = (l.0 as f64 * 100.0).round();
-            return v(if l.1 { tr!("Muto") } else { format!("{pct:.0}%") }).value(pct).state(l.1).sub(tr!("non in riproduzione")).j();
-        }
-        app_idle_value()
     }
 
-    fn save(&self, pending: &HashMap<String, (f32, bool)>) {
-        let root: serde_json::Map<String, Value> = pending.iter().map(|(k, e)| (k.clone(), json!({ "volume": e.0, "muted": e.1 }))).collect();
+    fn save(&self, levels: &HashMap<String, Level>) {
+        let root: serde_json::Map<String, Value> =
+            levels.iter().map(|(k, l)| (k.clone(), json!({ "volume": l.volume, "muted": l.muted, "pending": l.pending }))).collect();
         if let Err(e) = write_atomic(&self.file, &Value::Object(root).to_string()) {
             log_error!("Saving appvolumes.json failed: {e}");
         }

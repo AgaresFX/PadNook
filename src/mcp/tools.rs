@@ -373,10 +373,18 @@ async fn mutate(app: &Arc<App>, tool: &str, args: &Value, profile_id: &str, chan
         result["pictures"] = json!(changed);
         return Ok(result);
     }
-    let rev = app.config.put_profile(&after, true)?;
-    if let Err(e) = app.mcp.backups.save(profile_id, Some(&before), tool, &summary) {
+    // The copy comes first: a change that could not be undone is not made.
+    let backup = app.mcp.backups.save(profile_id, Some(&before), tool, &summary).map_err(|e| {
         crate::log_error!("MCP backup not saved: {e}");
-    }
+        tr!("Impossibile salvare la copia di sicurezza del profilo: {0}", e)
+    })?;
+    let rev = match app.config.put_profile(&after, true) {
+        Ok(rev) => rev,
+        Err(e) => {
+            app.mcp.backups.remove(&backup);
+            return Err(e);
+        }
+    };
     app.hub.profile_changed(&after, rev);
     app.hub.mcp_changed();
     log_info!("MCP {tool}: {summary}");
@@ -776,7 +784,7 @@ async fn apply_theme(app: &Arc<App>, args: &Value) -> R<Value> {
 /// Restores the newest backup (also used by the editor button).
 pub async fn undo(app: &Arc<App>) -> R<Value> {
     let _g = app.mcp.gate.lock().await;
-    let (entry, profile) = app.mcp.backups.pop_latest().ok_or_else(|| tr!("Non ci sono modifiche AI da annullare"))?;
+    let (file, entry, profile) = app.mcp.backups.latest().ok_or_else(|| tr!("Non ci sono modifiche AI da annullare"))?;
     match profile {
         None => {
             let rev = app.config.delete_profile(&entry.profile_id)?;
@@ -787,6 +795,8 @@ pub async fn undo(app: &Arc<App>) -> R<Value> {
             app.hub.profile_changed(&p, rev);
         }
     }
+    // Removed only once restored: a failed undo can be tried again.
+    app.mcp.backups.remove(&file);
     app.hub.mcp_changed();
     log_info!("MCP undo: {} ({})", entry.tool, entry.summary);
     Ok(json!({

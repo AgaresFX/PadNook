@@ -200,6 +200,10 @@ impl LiveStateStore {
         Self { data, save, publish, remove, timer_finished: Event::default(), variable_changed: Event::default() }
     }
 
+    pub fn flush(&self) {
+        self.save.flush_now();
+    }
+
     fn publish1(&self, k: String, val: Value) {
         (self.publish)(vec![(k, val)]);
     }
@@ -388,6 +392,13 @@ impl LiveStateStore {
                 .collect()
         };
         (self.publish)(items);
+    }
+
+    /// Current values of the running timers. The published copy only changes on commands and at the end,
+    /// so a device that connects later needs the elapsed time as of now.
+    pub fn running_timers(&self) -> Vec<(String, Value)> {
+        let g = self.data.lock();
+        g.timers.iter().filter(|(_, t)| t.running).map(|(n, t)| (format!("timer:{n}"), timer_value(t))).collect()
     }
 
     /// Default values for referenced counters/timers/variables that were never used.

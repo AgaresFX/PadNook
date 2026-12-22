@@ -34,7 +34,8 @@ impl Backups {
     }
 
     /// Saves the profile as it is now (None = it does not exist yet: undo deletes it).
-    pub fn save(&self, profile_id: &str, profile: Option<&Value>, tool: &str, summary: &str) -> std::io::Result<()> {
+    /// Returns the file, so the caller can drop it when the change itself fails.
+    pub fn save(&self, profile_id: &str, profile: Option<&Value>, tool: &str, summary: &str) -> std::io::Result<PathBuf> {
         let _g = self.gate.lock();
         std::fs::create_dir_all(&self.dir)?;
         let now = chrono::Local::now();
@@ -47,11 +48,12 @@ impl Backups {
             "profile": profile.cloned().unwrap_or(Value::Null),
         });
         let name = format!("{}-{}.json", now.format("%Y%m%d-%H%M%S-%3f"), &hex::encode(random_bytes(3)));
-        write_atomic(&self.dir.join(name), &serde_json::to_string_pretty(&doc).unwrap_or_default())?;
+        let file = self.dir.join(name);
+        write_atomic(&file, &serde_json::to_string_pretty(&doc).unwrap_or_default())?;
         for old in self.files().into_iter().skip(KEEP) {
             let _ = std::fs::remove_file(old);
         }
-        Ok(())
+        Ok(file)
     }
 
     /// Newest first (the names start with the time).
@@ -86,17 +88,24 @@ impl Backups {
         Value::Array(self.list().iter().map(Entry::to_json).collect())
     }
 
-    /// Takes the newest backup out of the list and returns it (None when there is none).
-    pub fn pop_latest(&self) -> Option<(Entry, Option<Value>)> {
+    /// The newest readable backup and its file (None when there is none). Unreadable files are dropped.
+    /// The backup stays in the list until remove() is called, after it has been restored.
+    pub fn latest(&self) -> Option<(PathBuf, Entry, Option<Value>)> {
         let _g = self.gate.lock();
         for f in self.files() {
-            let e = Self::read(&f);
-            let _ = std::fs::remove_file(&f);
-            if e.is_some() {
-                return e;
+            match Self::read(&f) {
+                Some((e, p)) => return Some((f, e, p)),
+                None => {
+                    let _ = std::fs::remove_file(&f);
+                }
             }
         }
         None
+    }
+
+    pub fn remove(&self, file: &Path) {
+        let _g = self.gate.lock();
+        let _ = std::fs::remove_file(file);
     }
 }
 
@@ -112,7 +121,8 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(5));
         b.save("p", Some(&json!({ "id": "p", "name": "Due" })), "move_key", "second").unwrap();
         assert_eq!(b.list().len(), 2);
-        let (e, p) = b.pop_latest().unwrap();
+        let (f, e, p) = b.latest().unwrap();
+        b.remove(&f);
         assert_eq!(e.summary, "second");
         assert_eq!(p.unwrap()["name"], "Due");
         assert_eq!(b.list().len(), 1);

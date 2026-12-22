@@ -34,13 +34,25 @@ impl ConfigStore {
         let mut is_first_run = false;
         let mut dirty = false;
         let root = if file.exists() {
-            match std::fs::read_to_string(&file).ok().and_then(|s| serde_json::from_str::<Value>(s.trim_start_matches('\u{feff}')).ok()) {
-                Some(v) if v.is_object() => v,
-                _ => {
-                    log_error!("config.json is invalid, creating a new one");
+            let read = |f: &std::path::Path| {
+                std::fs::read_to_string(f).ok().and_then(|s| serde_json::from_str::<Value>(s.trim_start_matches('\u{feff}')).ok()).filter(Value::is_object)
+            };
+            match read(&file) {
+                Some(v) => v,
+                None => {
                     let _ = std::fs::copy(&file, file.with_extension(format!("json.broken-{}", chrono::Local::now().format("%Y%m%d%H%M%S"))));
                     dirty = true;
-                    default_config()
+                    // The previous version (.bak) is tried before starting over; saving would replace it otherwise.
+                    match read(&file.with_extension("json.bak")) {
+                        Some(v) => {
+                            log_error!("config.json is invalid, restored from config.json.bak");
+                            v
+                        }
+                        None => {
+                            log_error!("config.json is invalid, creating a new one");
+                            default_config()
+                        }
+                    }
                 }
             }
         } else {

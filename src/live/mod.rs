@@ -75,8 +75,15 @@ pub fn volume_value(vol: f32, muted: bool) -> Value {
     v(if muted { tr!("Muto") } else { format!("{pct:.0}%") }).value(pct).state(muted).j()
 }
 
-pub fn app_idle_value() -> Value {
-    v("—").sub(tr!("non in riproduzione")).j()
+/// Network speed (bytes/s) as "850 kbit/s" or "12,3 Mbit/s"; the number is in Mbit/s.
+fn speed_value(bytes_per_sec: f64) -> Value {
+    let mbit = bytes_per_sec * 8.0 / 1_000_000.0;
+    let text = if mbit < 1.0 {
+        format!("{:.0} kbit/s", mbit * 1000.0)
+    } else {
+        format!("{} Mbit/s", crate::core::i18n::num_dec(mbit, if mbit < 100.0 { 1 } else { 0 }))
+    };
+    v(text).value(mbit).j()
 }
 
 pub fn brightness_value(pct: i32) -> Value {
@@ -148,7 +155,13 @@ impl LiveService {
     }
 
     pub fn snapshot(&self) -> JObj {
-        self.values.lock().iter().map(|(k, (v, _))| (k.clone(), v.clone())).collect()
+        let mut out: JObj = self.values.lock().iter().map(|(k, (v, _))| (k.clone(), v.clone())).collect();
+        for (k, v) in self.state.running_timers() {
+            if out.contains_key(&k) {
+                out.insert(k, v);
+            }
+        }
+        out
     }
 
     pub fn get(&self, key: &str) -> Option<Value> {
@@ -307,6 +320,7 @@ impl LiveService {
                 vec![("audio.out".into(), v(name).j())]
             });
         }
+        self.poll_monitor(&refs);
         let apps: Vec<String> = refs.iter().filter_map(|r| r.strip_prefix("appvol:")).map(str::to_string).collect();
         if !apps.is_empty() {
             self.guarded("appvol", move |me| {
@@ -316,6 +330,7 @@ impl LiveService {
                 for app in &apps {
                     let key = platform::normalize_app(app);
                     let Some(&st) = states.get(&key) else {
+                        me.app_volumes.absent(&key);
                         list.push((format!("appvol:{app}"), me.app_volumes.idle_value(app)));
                         continue;
                     };
@@ -328,6 +343,67 @@ impl LiveService {
                     list.push((format!("appvol:{app}"), volume_value(st.0, st.1)));
                 }
                 list
+            });
+        }
+    }
+
+    /// PC monitor sources, read only when a key shows them: gpu, gpu.temp, vram, cpu.temp, net.down, net.up, disk:C.
+    fn poll_monitor(self: &Arc<Self>, refs: &HashSet<String>) {
+        use crate::core::i18n::num_dec;
+        if ["gpu", "gpu.temp", "vram"].iter().any(|s| refs.contains(*s)) {
+            self.guarded("gpu", |_| {
+                let Some(g) = platform::sysmon::gpu() else {
+                    let none = v("—").sub(tr!("non disponibile")).j();
+                    return vec![("gpu".into(), none.clone()), ("gpu.temp".into(), none.clone()), ("vram".into(), none)];
+                };
+                let vram_pct = if g.vram_total > 0.0 { 100.0 * g.vram_used / g.vram_total } else { 0.0 };
+                vec![
+                    ("gpu".into(), v(format!("{:.0}%", g.load)).value(g.load).sub(g.name).j()),
+                    (
+                        "gpu.temp".into(),
+                        match g.temp {
+                            Some(t) => v(format!("{t:.0}°C")).value(t).j(),
+                            None => v("—").sub(tr!("non disponibile")).j(),
+                        },
+                    ),
+                    (
+                        "vram".into(),
+                        v(format!("{vram_pct:.0}%")).value(vram_pct).sub(format!("{}/{:.0} GB", num_dec(g.vram_used, 1), g.vram_total)).j(),
+                    ),
+                ]
+            });
+        }
+        if refs.contains("cpu.temp") {
+            self.guarded("cpu.temp", |_| {
+                let val = match platform::sysmon::cpu_temp() {
+                    Some(t) => v(format!("{t:.0}°C")).value(t).j(),
+                    None => v("—").sub(tr!("apri HWiNFO")).j(),
+                };
+                vec![("cpu.temp".into(), val)]
+            });
+        }
+        if refs.contains("net.down") || refs.contains("net.up") {
+            self.guarded("net", |_| {
+                let Some((down, up)) = platform::sysmon::net_rates() else { return vec![] };
+                vec![("net.down".into(), speed_value(down)), ("net.up".into(), speed_value(up))]
+            });
+        }
+        let disks: Vec<String> = refs.iter().filter(|r| r.starts_with("disk:")).cloned().collect();
+        if !disks.is_empty() {
+            self.guarded("disk", move |_| {
+                disks
+                    .into_iter()
+                    .map(|src| {
+                        let val = match platform::sysmon::disk_usage(&src[5..]) {
+                            Some((used, total)) => {
+                                let pct = 100.0 * used / total;
+                                v(format!("{pct:.0}%")).value(pct).sub(format!("{:.0}/{:.0} GB", used, total)).j()
+                            }
+                            None => v("—").sub(tr!("unità non trovata")).j(),
+                        };
+                        (src, val)
+                    })
+                    .collect()
             });
         }
     }

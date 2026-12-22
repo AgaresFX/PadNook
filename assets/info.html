@@ -29,6 +29,11 @@
   .code { font: 500 32px/40px var(--mono); font-variant-numeric: tabular-nums; margin-top: 4px; }
   .expiry { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
   .status { color: var(--ok); min-height: 20px; margin-top: 8px; }
+  .nonet { margin-top: 16px; padding: 16px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); color: var(--text2); }
+  .nonet button { margin-top: 12px; }
+  body.no-net .qr, body.no-net #lAddr, body.no-net #addrRow, body.no-net #copy { display: none; }
+  body:not(.no-net) .nonet { display: none; }
+  body.no-net .buttons { grid-template-columns: 1fr 1fr; }
   .buttons { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 8px; margin-top: 16px; }
   button {
     height: 36px; border-radius: 8px; font: inherit; cursor: pointer; padding: 0 8px; white-space: nowrap;
@@ -46,10 +51,11 @@
   <h1 id="title"></h1>
   <p class="hint" id="hint"></p>
   <div class="qr" id="qr"></div>
+  <div class="nonet"><p id="noNet"></p><button id="rescan"></button></div>
   <div class="label" id="lNet"></div>
   <select id="ip"></select>
   <div class="label" id="lAddr"></div>
-  <div><span class="addr" id="addr" tabindex="0"></span></div>
+  <div id="addrRow"><span class="addr" id="addr" tabindex="0"></span></div>
   <div class="label" id="lCode"></div>
   <div class="sub" id="codeHint"></div>
   <div class="code" id="code"></div>
@@ -66,9 +72,12 @@
   const send = (m) => window.ipc.postMessage(JSON.stringify(m));
   let L = {}, expiresAt = 0;
 
-  window.padnookInit = (strings, ips) => {
+  window.padnookInit = (strings) => {
     L = strings;
-    for (const k of ['title', 'hint', 'lNet', 'lAddr', 'lCode', 'codeHint', 'newCode', 'copy', 'editor']) $(k).textContent = L[k];
+    for (const k of ['title', 'hint', 'lNet', 'lAddr', 'lCode', 'codeHint', 'newCode', 'copy', 'editor', 'noNet', 'rescan']) $(k).textContent = L[k];
+  };
+
+  window.padnookIps = (ips) => {
     const sel = $('ip');
     sel.innerHTML = '';
     ips.forEach((t, i) => { const o = document.createElement('option'); o.value = i; o.textContent = t; sel.appendChild(o); });
@@ -76,7 +85,8 @@
   };
 
   window.padnookRender = (s) => {
-    $('qr').innerHTML = s.qr;
+    document.body.classList.toggle('no-net', !!s.noNet);
+    $('qr').innerHTML = s.noNet ? '' : s.qr;
     $('addr').textContent = s.url;
     $('code').textContent = s.code.slice(0, 3) + ' ' + s.code.slice(3);
     expiresAt = Date.now() + s.expiresInSec * 1000;
@@ -98,6 +108,7 @@
   $('addr').addEventListener('click', () => send({ cmd: 'copy' }));
   $('addr').addEventListener('keydown', (e) => { if (e.key === 'Enter') send({ cmd: 'copy' }); });
   $('copy').addEventListener('click', () => send({ cmd: 'copy' }));
+  $('rescan').addEventListener('click', () => send({ cmd: 'rescan' }));
   $('newCode').addEventListener('click', () => send({ cmd: 'newCode' }));
   $('editor').addEventListener('click', () => send({ cmd: 'editor' }));
   document.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -106,7 +117,7 @@
   new ResizeObserver(() => {
     const main = document.querySelector('main');
     const h = Math.ceil(main.getBoundingClientRect().height);
-    if (h !== lastH && main.querySelector('#qr svg')) { lastH = h; send({ cmd: 'size', w: main.offsetWidth, h }); }
+    if (h !== lastH && (main.querySelector('#qr svg') || document.body.classList.contains('no-net'))) { lastH = h; send({ cmd: 'size', w: main.offsetWidth, h }); }
   }).observe(document.querySelector('main'));
   send({ cmd: 'ready' });
 </script>

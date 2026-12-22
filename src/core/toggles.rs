@@ -64,6 +64,10 @@ impl ToggleStore {
         self.save.kick();
     }
 
+    pub fn flush(&self) {
+        self.save.flush_now();
+    }
+
     pub fn snapshot(&self) -> JObj {
         self.states.lock().iter().map(|(k, v)| (k.clone(), Value::Bool(*v))).collect()
     }

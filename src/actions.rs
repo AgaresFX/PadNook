@@ -65,6 +65,7 @@ async fn run(app: &Arc<App>, kind: &str, a: &Value, ctx: &Ctx) -> AResult<()> {
             blocking(move || input::send_chord(&keys)).await
         }
         "launch" => blocking(move || launch(&a2)).await,
+        "workspace" => blocking(move || crate::core::workspace::run(&a2)).await,
         "media" => blocking(move || media(&a2)).await,
         "text" => {
             let text = a.s("text").unwrap_or("").to_string();

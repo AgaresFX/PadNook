@@ -16,6 +16,8 @@
  "Nessun comando configurato": "No command configured",
  "Impossibile eseguire il comando: {0}": "Can’t run the command: {0}",
  "Macro annidate troppo in profondità": "Macros nested too deeply",
+ "Il workspace è vuoto": "The workspace is empty",
+ "{0} elementi non aperti: {1}": "{0} items not opened: {1}",
  "La macro non ha passi": "The macro has no steps",
  "Posizione del mouse non impostata": "Mouse position not set",
  "Scorrimento di 0 scatti": "Scroll of 0 notches",
@@ -265,6 +267,9 @@
  "Copia indirizzo": "Copy address",
  "Apri editor": "Open editor",
  "Nessuna rete locale trovata": "No local network found",
+ "Il PC non è collegato a una rete locale. Collegalo al Wi-Fi o con un cavo alla stessa rete del telefono.": "This PC is not on a local network. Connect it over Wi-Fi or with a cable to the same network as the phone.",
+ "Rileva di nuovo": "Detect again",
+ "Impossibile salvare la copia di sicurezza del profilo: {0}": "Unable to save the safety copy of the profile: {0}",
  "✓ Dispositivo associato. Nuovo codice generato.": "✓ Device paired. New code generated.",
  "Valido ancora {0}:{1:D2} · si usa una sola volta": "Valid for {0}:{1:D2} more · single use",
  "Indirizzo copiato negli appunti.": "Address copied to the clipboard.",
@@ -646,5 +651,8 @@
  "Collegamento nel menu Start e voce in Impostazioni → App per disinstallarlo": "Start menu shortcut and an entry in Settings → Apps to uninstall it",
  "Si avvia con Windows e resta nell'area di notifica": "Starts with Windows and stays in the notification area",
  "Si aggiorna da solo dalle release di GitHub": "Updates itself from the GitHub releases",
- "Non servono permessi di amministratore": "No administrator rights needed"
+ "Non servono permessi di amministratore": "No administrator rights needed",
+ "non disponibile": "not available",
+ "unità non trovata": "drive not found",
+ "apri HWiNFO": "open HWiNFO"
 }

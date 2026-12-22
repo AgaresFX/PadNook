@@ -198,5 +198,7 @@ impl App {
         self.plugins.shutdown();
         self.config.flush();
         self.security.flush();
+        self.toggles.flush();
+        self.live.state.flush();
     }
 }

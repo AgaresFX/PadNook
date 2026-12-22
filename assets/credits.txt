@@ -6,4 +6,6 @@ pbkdf2, hmac, base64, hex, regex, chrono, reqwest, rustls, tokio-tungstenite, fu
 rust-embed, mime_guess, parking_lot, urlencoding, image, dirs, if-addrs, notify-rust,
 sys-locale, arboard, windows-rs.
 The webapp uses React (MIT).
+Key label fonts (SIL Open Font License 1.1, via Fontsource): Inter, Montserrat, Poppins, Oswald,
+Bebas Neue, Roboto Slab, JetBrains Mono, Orbitron, Press Start 2P, Permanent Marker.
 Weather data: Open-Meteo (open-meteo.com, CC BY 4.0).
