@@ -1,10 +1,26 @@
 # Novità
 
-## Prossima versione
+## Prossima versione · Next version
 
+- Workspace: un tasto apre insieme più programmi, siti, file e cartelle; l'elenco si può catturare da ciò
+  che è aperto sul PC, con la posizione delle finestre (Windows)
+- Monitor del PC (Windows): uso e temperatura della GPU, memoria video, rete, spazio su disco, temperatura
+  della CPU da HWiNFO e grafico dell'ultimo minuto sul tasto
+- Font dei tasti: dieci inclusi più quelli del PC, per profilo, pagina o singolo tasto
 - Windows: chi ha PadNook 1.x (C#) passa a questa versione con l'aggiornamento automatico, con tasti,
   impostazioni, immagini, plugin, dispositivi associati e porta
 - Gli aggiornamenti arrivano dalla repo principale, `AgaresFX/PadNook`
+
+English:
+
+- Workspaces: one key opens several programs, sites, files and folders together; the list can be captured
+  from what is open on the PC, with the window positions (Windows)
+- PC monitor (Windows): GPU usage and temperature, video memory, network, disk space, CPU temperature from
+  HWiNFO and a graph of the last minute on the key
+- Key fonts: ten included plus the ones on the PC, per profile, page or single key
+- Windows: PadNook 1.x (C#) moves to this version through the automatic update, with keys, settings,
+  images, plugins, paired devices and port
+- Updates come from the main repository, `AgaresFX/PadNook`
 
 ## 2.1.0
 

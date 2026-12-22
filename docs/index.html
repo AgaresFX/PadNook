@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PadNook · a touch macro pad on the phone you already own</title>
-<meta name="description" content="PadNook turns your iPhone, iPad or Android into a touch macro pad for your Windows PC. Local network only, no cloud, no account. Free and open source (MIT).">
+<meta name="description" content="PadNook turns your iPhone, iPad or Android into a touch macro pad for your Windows, macOS or Linux computer. Local network only, no cloud, no account. Free and open source (MIT).">
 <meta property="og:title" content="PadNook">
-<meta property="og:description" content="A touch macro pad for your Windows PC, on the phone or tablet you already own.">
+<meta property="og:description" content="A touch macro pad for your computer, on the phone or tablet you already own.">
 <meta property="og:image" content="hero.png">
 <meta name="theme-color" content="#0f1012">
 <link rel="icon" href="icon.png">
@@ -296,6 +296,29 @@ input[type=range] { width: 100%; accent-color: var(--text-2); }
 .swap { animation: swap .35s var(--ease); }
 @keyframes swap { from { opacity: 0; transform: translateY(8px) scale(.98); } }
 
+/* what's new */
+.new { display: grid; grid-template-columns: 340px 1fr; gap: 48px; align-items: start; }
+.new-pad { padding: 16px; border-radius: 20px; border: 1px solid var(--border); background: var(--t-bg); transition: background-color .2s var(--ease); }
+.new-pad .grid { gap: var(--t-gap); }
+.new-pad .key { background: var(--t-key); color: var(--t-label); border-radius: var(--t-r); cursor: default; transition: background-color .2s var(--ease), color .2s var(--ease); overflow: hidden; }
+.new-pad .key.dyn { background: var(--t-dyn); }
+.new-pad .key.on { background: var(--t-on); color: var(--t-onl); }
+.new-pad .key > *:not(.graph) { position: relative; }
+.new-pad .graph { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 30%; opacity: .28; }
+.themes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.themes button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; color: var(--text-2); border: 1px solid var(--border); transition: background-color .15s, color .15s; }
+.themes button:hover { background: var(--surface-2); color: var(--text); }
+.themes button[aria-pressed="true"] { background: var(--surface-3); color: var(--text); border-color: var(--border-strong); }
+.themes button:focus-visible { outline: 2px solid var(--accent); }
+.themes i { width: 12px; height: 12px; border-radius: 4px; border: 1px solid var(--border-strong); }
+.new-list { margin: 0; }
+.new-list > div { padding: 16px 0; border-bottom: 1px solid var(--border); }
+.new-list > div:first-child { padding-top: 0; }
+.new-list > div:last-child { border-bottom: 0; }
+.new-list dt { font-weight: 600; }
+.new-list dd { margin: 4px 0 0; color: var(--text-2); max-width: 62ch; }
+.new-note { color: var(--muted); font-size: 13px; margin: 12px 0 0; }
+
 /* editor */
 .editor-img { width: 100%; border-radius: 14px; border: 1px solid var(--border); display: block; margin-top: 8px; }
 .ed-points { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 24px; }
@@ -369,7 +392,8 @@ footer a { color: var(--text-2); }
 
 @media (max-width: 960px) {
   .nav { display: none; }
-  .demo, .ap, .setup, .kt, .sec { grid-template-columns: 1fr; }
+  .demo, .ap, .setup, .kt, .sec, .new { grid-template-columns: 1fr; }
+  .new-stage { max-width: 340px; margin: 0 auto; width: 100%; }
   .demo .phone { max-width: 340px; margin: 0 auto; width: 100%; }
   .ap .phone { max-width: 360px; margin: 0 auto; width: 100%; }
   .kt-text, .pc-state, .steps { border-right: 0; border-bottom: 1px solid var(--border); }
@@ -401,6 +425,7 @@ footer a { color: var(--text-2); }
     <a class="brand" href="#"><img src="icon.png" alt="">PadNook</a>
     <nav class="nav">
       <a href="#demo" data-i="nav.demo">Try it</a>
+      <a href="#new" data-i="nav.new">What's new</a>
       <a href="#how" data-i="nav.how">How it works</a>
       <a href="#keys" data-i="nav.keys">Keys</a>
       <a href="#setup" data-i="nav.setup">Setup</a>
@@ -421,16 +446,16 @@ footer a { color: var(--text-2); }
 <section class="hero" id="demo">
   <div class="wrap">
     <h1 data-i="hero.title">A macro pad on the phone you already own.</h1>
-    <p class="lead" data-i="hero.lead">PadNook turns your iPhone, iPad or Android into a touch keypad for your Windows PC. Tap a key and the PC runs the action. Keys can also show what's happening, live.</p>
+    <p class="lead" data-i="hero.lead">PadNook turns your iPhone, iPad or Android into a touch keypad for your computer. Tap a key and the PC runs the action. Keys can also show what's happening, live.</p>
     <div class="hero-cta">
-      <a class="btn primary" href="https://github.com/AgaresFX/PadNook/releases/latest"><svg class="i" data-ic="download"></svg><span data-i="dl.long">Download PadNook.exe</span></a>
+      <a class="btn primary" href="https://github.com/AgaresFX/PadNook/releases/latest"><svg class="i" data-ic="download"></svg><span data-i="dl.long">Download PadNook</span></a>
       <a class="btn" href="#setup" data-i="hero.setup">How to set it up</a>
     </div>
-    <div class="hero-meta" data-i="hero.meta">Windows 10 and 11 · free and open source (MIT)</div>
+    <div class="hero-meta" data-i="hero.meta">Windows, macOS and Linux · free and open source (MIT)</div>
     <div class="facts">
       <span><svg class="i" data-ic="wifi"></svg><span data-i="fact.lan">Home network only, no cloud</span></span>
       <span><svg class="i" data-ic="user"></svg><span data-i="fact.acc">No account</span></span>
-      <span><svg class="i" data-ic="box"></svg><span data-i="fact.one">One .exe, nothing else to install</span></span>
+      <span><svg class="i" data-ic="box"></svg><span data-i="fact.one">One download, nothing else to install</span></span>
       <span><svg class="i" data-ic="phone"></svg><span data-i="fact.dev">iPhone, iPad, Android, any browser</span></span>
     </div>
 
@@ -474,10 +499,35 @@ footer a { color: var(--text-2); }
   </div>
 </section>
 
+<section id="new">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker"><span class="n">01</span><span data-i="nw.k">What's new in PadNook 2</span></div>
+      <h2 data-i="nw.t">Rewritten in Rust, with keys the old version didn't have</h2>
+      <p data-i="nw.p"></p>
+    </div>
+    <div class="new">
+      <div class="new-stage">
+        <div class="new-pad" id="nw-pad"></div>
+        <div class="themes" id="nw-themes" role="group" aria-label="Theme"></div>
+        <p class="new-note" data-i="nw.try"></p>
+      </div>
+      <dl class="new-list">
+        <div><dt data-i="nw.1t"></dt><dd data-i="nw.1p"></dd></div>
+        <div><dt data-i="nw.2t"></dt><dd data-i="nw.2p"></dd></div>
+        <div><dt data-i="nw.3t"></dt><dd data-i="nw.3p"></dd></div>
+        <div><dt data-i="nw.4t"></dt><dd data-i="nw.4p"></dd></div>
+        <div><dt data-i="nw.5t"></dt><dd data-i="nw.5p"></dd></div>
+        <div><dt data-i="nw.6t"></dt><dd data-i="nw.6p"></dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
 <section id="how">
   <div class="wrap">
     <div class="sec-head">
-      <div class="kicker"><span class="n">01</span><span data-i="how.k">How it works</span></div>
+      <div class="kicker"><span class="n">02</span><span data-i="how.k">How it works</span></div>
       <h2 data-i="how.t">Three pieces, all in your home.</h2>
     </div>
     <div class="three">
@@ -491,7 +541,7 @@ footer a { color: var(--text-2); }
 <section id="keys">
   <div class="wrap">
     <div class="sec-head">
-      <div class="kicker"><span class="n">02</span><span data-i="keys.k">Key types</span></div>
+      <div class="kicker"><span class="n">03</span><span data-i="keys.k">Key types</span></div>
       <h2 data-i="keys.t">Six kinds of key. Try each one.</h2>
       <p data-i="keys.p">Every key is a type plus one or more actions. Pick a type and play with the key on the right.</p>
     </div>
@@ -508,7 +558,7 @@ footer a { color: var(--text-2); }
     <div class="ap">
       <div>
         <div class="sec-head" style="margin-bottom:24px">
-          <div class="kicker"><span class="n">03</span><span data-i="ap.k">Automatic profiles</span></div>
+          <div class="kicker"><span class="n">04</span><span data-i="ap.k">Automatic profiles</span></div>
           <h2 data-i="ap.t">The keys follow the program you're using.</h2>
           <p data-i="ap.p">Link a profile to a program. When that program comes to the front, every phone and tablet switches to its keys by themselves. Pick a program on the taskbar, then use the keys on the phone: they really drive the program.</p>
         </div>
@@ -531,7 +581,7 @@ footer a { color: var(--text-2); }
 <section id="editor">
   <div class="wrap">
     <div class="sec-head">
-      <div class="kicker"><span class="n">04</span><span data-i="ed.k">The editor</span></div>
+      <div class="kicker"><span class="n">05</span><span data-i="ed.k">The editor</span></div>
       <h2 data-i="ed.t">Build the keys on the PC, see them on the phone instantly.</h2>
       <p data-i="ed.p">Click the PadNook icon next to the clock. Every change reaches all connected devices right away.</p>
     </div>
@@ -548,7 +598,7 @@ footer a { color: var(--text-2); }
 <section id="setup">
   <div class="wrap">
     <div class="sec-head">
-      <div class="kicker"><span class="n">05</span><span data-i="su.k">Setup</span></div>
+      <div class="kicker"><span class="n">06</span><span data-i="su.k">Setup</span></div>
       <h2 data-i="su.t">From download to first tap in about two minutes.</h2>
     </div>
     <div class="setup">
@@ -561,7 +611,7 @@ footer a { color: var(--text-2); }
 <section id="integrations">
   <div class="wrap">
     <div class="sec-head">
-      <div class="kicker"><span class="n">06</span><span data-i="in.k">Integrations</span></div>
+      <div class="kicker"><span class="n">07</span><span data-i="in.k">Integrations</span></div>
       <h2 data-i="in.t">Works with the tools you already use.</h2>
       <p data-i="in.p">Plus everything a keyboard can do: shortcuts, programs, text, media, windows, system. Pick one to see what it does.</p>
     </div>
@@ -573,7 +623,7 @@ footer a { color: var(--text-2); }
 <section id="security">
   <div class="wrap">
     <div class="sec-head">
-      <div class="kicker"><span class="n">07</span><span data-i="se.k">Security</span></div>
+      <div class="kicker"><span class="n">08</span><span data-i="se.k">Security</span></div>
       <h2 data-i="se.t">The phone is a remote, not a key to your PC.</h2>
       <p data-i="se.p">A paired phone can only say "I pressed key X". What that key does is decided by the PC, from its own configuration.</p>
     </div>
@@ -610,7 +660,7 @@ footer a { color: var(--text-2); }
 <section id="faq">
   <div class="wrap">
     <div class="sec-head">
-      <div class="kicker"><span class="n">08</span><span data-i="fq.k">Troubleshooting</span></div>
+      <div class="kicker"><span class="n">09</span><span data-i="fq.k">Troubleshooting</span></div>
       <h2 data-i="fq.t">If something doesn't work</h2>
     </div>
     <div class="faq" id="faq-list"></div>
@@ -625,7 +675,7 @@ footer a { color: var(--text-2); }
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <a class="btn sm" href="https://buymeacoffee.com/agaresfx" target="_blank" rel="noopener"><svg class="i" data-ic="coffee"></svg><span data-i="ft.don">Donate</span></a>
         <a class="btn sm" href="https://github.com/AgaresFX/PadNook" data-i="ft.src">Source code</a>
-        <a class="btn sm primary" href="https://github.com/AgaresFX/PadNook/releases/latest"><svg class="i" data-ic="download"></svg><span data-i="dl.long">Download PadNook.exe</span></a>
+        <a class="btn sm primary" href="https://github.com/AgaresFX/PadNook/releases/latest"><svg class="i" data-ic="download"></svg><span data-i="dl.long">Download PadNook</span></a>
       </div>
     </div>
     <div data-i="ft.donp" style="margin-top:18px">PadNook is free and always will be. If it's useful to you, you can say thanks with a coffee on <a href="https://buymeacoffee.com/agaresfx" target="_blank" rel="noopener">Buy Me a Coffee</a>.</div>
@@ -693,12 +743,23 @@ function paintIcons(root = document) {
 /* ---------- i18n ---------- */
 const S = {
   en: {
+    'nav.new': 'What\'s new',
+    'nw.k': 'What\'s new in PadNook 2', 'nw.t': 'Rewritten in Rust, with keys the old version didn\'t have',
+    'nw.p': 'Everything PadNook 1 did is still here. These features arrive with the next release: until then the download is version 1.21.',
+    'nw.try': 'Pick a theme. Sample values.',
+    'nw.1t': 'Claude builds your keys', 'nw.1p': 'Claude Desktop or Claude Code on the same PC can create keys, pages and folders. PadNook saves a copy of the profile before every change, and one button undoes it. It stays off until you turn it on.',
+    'nw.2t': 'Workspaces', 'nw.2p': 'One key opens several programs, sites, files and folders together. PadNook can fill the list from what is open on the PC, browser tabs included, and put each window back in its place.',
+    'nw.3t': 'PC monitor', 'nw.3p': 'GPU usage and temperature, video memory, network and disk, with a graph of the last minute on the key. CPU temperature is read from HWiNFO, if you keep it open.',
+    'nw.4t': 'Themes and fonts', 'nw.4p': 'Six themes change the colors and shape of a whole profile and leave text, icons and actions alone. Ten fonts are included, and you can use the ones on your PC.',
+    'nw.5t': 'Linux and every Mac', 'nw.5p': 'Packages for Ubuntu, Debian, Mint and Fedora, and one app for Apple Silicon and Intel Macs. The PC monitor and window positions are on Windows only for now.',
+    'nw.6t': 'Your keys come along', 'nw.6p': 'On Windows, accept the update PadNook 1 offers and you keep your keys, settings, plugins and paired phones. The download goes from 69 MB to 16 MB.',
+    'nw.th': ['Graphite', 'Midnight', 'Studio', 'Forest', 'Paper', 'High contrast'], 'nw.keys': ['GPU', 'GPU temp', 'VRAM', 'Download', 'Disk C:', 'Work', 'Microphone', 'Photos', 'Lock'],
     'nav.demo': 'Try it', 'nav.how': 'How it works', 'nav.keys': 'Keys', 'nav.setup': 'Setup', 'nav.int': 'Integrations', 'nav.sec': 'Security',
-    'dl.short': 'Download', 'dl.long': 'Download PadNook.exe',
+    'dl.short': 'Download', 'dl.long': 'Download PadNook',
     'hero.title': 'A macro pad on the phone you already own.',
-    'hero.lead': 'PadNook turns your iPhone, iPad or Android into a touch keypad for your Windows PC. Tap a key and the PC runs the action. Keys can also show what\'s happening, live. Try the one below.',
-    'hero.setup': 'How to set it up', 'hero.meta': 'Windows 10 and 11 · free and open source (MIT)',
-    'fact.lan': 'Home network only, no cloud', 'fact.acc': 'No account', 'fact.one': 'One .exe, nothing else to install', 'fact.dev': 'iPhone, iPad, Android, any browser',
+    'hero.lead': 'PadNook turns your iPhone, iPad or Android into a touch keypad for your computer. Tap a key and the PC runs the action. Keys can also show what\'s happening, live. Try the one below.',
+    'hero.setup': 'How to set it up', 'hero.meta': 'Windows, macOS and Linux · free and open source (MIT)',
+    'fact.lan': 'Home network only, no cloud', 'fact.acc': 'No account', 'fact.one': 'One download, nothing else to install', 'fact.dev': 'iPhone, iPad, Android, any browser',
     'demo.page1': 'live demo', 'kb.tap': 'tap', 'kb.hold': 'hold', 'kb.drag': 'drag', 'hint.tap': 'run', 'hint.hold': 'second action', 'hint.drag': 'sliders',
     'flow.phone': 'Phone', 'flow.phone.s': 'web app', 'flow.wifi': 'home Wi-Fi', 'flow.pc.s': 'on your PC', 'flow.apps': 'Programs', 'flow.apps.s': 'OBS, Twitch…',
     'pc.state': 'What the PC is doing', 'pc.log': 'Messages on the network',
@@ -762,7 +823,7 @@ const S = {
     'a.deaths': 'Deaths', 'a.discord': 'Discord', 'a.sound': 'Airhorn',
     // setup
     'su.1t': 'Download', 'su.1d': 'One file, no installer to hunt for',
-    'su.1p': 'Download <code>PadNook.exe</code> from the releases page and run it, even straight from the Downloads folder.',
+    'su.1p': 'Download PadNook from the releases page and run it, even straight from the Downloads folder.',
     'su.1c': 'Windows may show "Windows protected your PC" because the exe is not signed: click <b>More info → Run anyway</b>.',
     'su.2t': 'Install', 'su.2d': 'No admin rights needed',
     'su.2p': 'Choose <b>Install PadNook</b>. It copies itself to your user folder, adds a Start menu entry and starts with Windows. Updates arrive by themselves.',
@@ -786,16 +847,27 @@ const S = {
       ['An app is missing from the volume list', 'An app appears only after it has played at least one sound.'],
       ['The brightness of my external monitor does not change', 'Enable "DDC/CI" in the monitor\'s own menu.'],
       ['Twitch, Streamlabs or Lightroom say "not connected"', 'The integration panel in the editor shows the status and the last error, step by step.'],
-      ['How do I uninstall it?', 'Settings → Apps → PadNook → Uninstall, or from the icon menu. It removes the program, the shortcut, the autostart entry and the firewall rule; you choose whether to keep your keys.'],
+      ['How do I uninstall it?', 'Settings → Apps → PadNook (Rust) → Uninstall. It removes the program, the shortcut, the autostart entry and the firewall rule; you choose whether to keep your keys.'],
     ],
   },
   it: {
+    'nav.new': 'Novità',
+    'nw.k': 'Novità di PadNook 2', 'nw.t': 'Riscritto in Rust, con tasti che la vecchia versione non aveva',
+    'nw.p': 'C\'è ancora tutto quello che faceva PadNook 1. Queste funzioni arrivano con la prossima release: fino ad allora il download è la versione 1.21.',
+    'nw.try': 'Scegli un tema. Valori di esempio.',
+    'nw.1t': 'Claude crea i tasti', 'nw.1p': 'Claude Desktop o Claude Code sullo stesso PC può creare tasti, pagine e cartelle. Prima di ogni modifica PadNook salva una copia del profilo, e un pulsante la annulla. È spento finché non lo attivi.',
+    'nw.2t': 'Workspace', 'nw.2p': 'Un tasto apre insieme più programmi, siti, file e cartelle. PadNook può compilare l\'elenco da ciò che è aperto sul PC, schede del browser comprese, e rimettere ogni finestra al suo posto.',
+    'nw.3t': 'Monitor del PC', 'nw.3p': 'Uso e temperatura della GPU, memoria video, rete e disco, con il grafico dell\'ultimo minuto sul tasto. La temperatura della CPU viene letta da HWiNFO, se lo tieni aperto.',
+    'nw.4t': 'Temi e font', 'nw.4p': 'Sei temi cambiano colori e forma di tutto il profilo e lasciano stare testi, icone e azioni. Dieci font sono inclusi, e puoi usare quelli del tuo PC.',
+    'nw.5t': 'Linux e tutti i Mac', 'nw.5p': 'Pacchetti per Ubuntu, Debian, Mint e Fedora, e una sola app per i Mac Apple Silicon e Intel. Il monitor del PC e la posizione delle finestre per ora sono solo su Windows.',
+    'nw.6t': 'I tuoi tasti ti seguono', 'nw.6p': 'Su Windows accetta l\'aggiornamento proposto da PadNook 1 e ritrovi tasti, impostazioni, plugin e telefoni associati. Il download passa da 69 MB a 16 MB.',
+    'nw.th': ['Grafite', 'Mezzanotte', 'Studio', 'Bosco', 'Carta', 'Alto contrasto'], 'nw.keys': ['GPU', 'Temp. GPU', 'VRAM', 'Download', 'Disco C:', 'Lavoro', 'Microfono', 'Foto', 'Blocca'],
     'nav.demo': 'Provalo', 'nav.how': 'Come funziona', 'nav.keys': 'Tasti', 'nav.setup': 'Installazione', 'nav.int': 'Integrazioni', 'nav.sec': 'Sicurezza',
-    'dl.short': 'Scarica', 'dl.long': 'Scarica PadNook.exe',
+    'dl.short': 'Scarica', 'dl.long': 'Scarica PadNook',
     'hero.title': 'Una pulsantiera sul telefono che hai già.',
-    'hero.lead': 'PadNook trasforma iPhone, iPad o Android in una tastiera touch per il tuo PC Windows. Tocchi un tasto e il PC esegue l\'azione. I tasti mostrano anche cosa sta succedendo, in diretta. Prova quella qui sotto.',
-    'hero.setup': 'Come installarlo', 'hero.meta': 'Windows 10 e 11 · gratuito e open source (MIT)',
-    'fact.lan': 'Solo rete di casa, niente cloud', 'fact.acc': 'Nessun account', 'fact.one': 'Un solo .exe, nient\'altro da installare', 'fact.dev': 'iPhone, iPad, Android, qualsiasi browser',
+    'hero.lead': 'PadNook trasforma iPhone, iPad o Android in una tastiera touch per il tuo computer. Tocchi un tasto e il PC esegue l\'azione. I tasti mostrano anche cosa sta succedendo, in diretta. Prova quella qui sotto.',
+    'hero.setup': 'Come installarlo', 'hero.meta': 'Windows, macOS e Linux · gratuito e open source (MIT)',
+    'fact.lan': 'Solo rete di casa, niente cloud', 'fact.acc': 'Nessun account', 'fact.one': 'Un solo download, nient\'altro da installare', 'fact.dev': 'iPhone, iPad, Android, qualsiasi browser',
     'demo.page1': 'demo dal vivo', 'kb.tap': 'tocca', 'kb.hold': 'tieni', 'kb.drag': 'trascina', 'hint.tap': 'esegue', 'hint.hold': 'seconda azione', 'hint.drag': 'cursori',
     'flow.phone': 'Telefono', 'flow.phone.s': 'web app', 'flow.wifi': 'Wi-Fi di casa', 'flow.pc.s': 'sul tuo PC', 'flow.apps': 'Programmi', 'flow.apps.s': 'OBS, Twitch…',
     'pc.state': 'Cosa sta facendo il PC', 'pc.log': 'Messaggi sulla rete',
@@ -855,7 +927,7 @@ const S = {
     'a.lock': 'Blocca', 'a.calc': 'Calcolatrice', 'a.sleep': 'Sospendi', 'a.weather': 'Meteo', 'a.exposure': 'Esposizione', 'a.contrast': 'Contrasto', 'a.shadows': 'Ombre', 'a.temp': 'Temp', 'a.undo': 'Annulla', 'a.prev': 'Prec.', 'a.nextp': 'Succ.', 'a.rate': 'Stelle', 'a.pick': 'Scelta',
     'a.deaths': 'Morti', 'a.discord': 'Discord', 'a.sound': 'Trombetta',
     'su.1t': 'Scarica', 'su.1d': 'Un solo file, niente installer',
-    'su.1p': 'Scarica <code>PadNook.exe</code> dalla pagina delle release e avvialo, anche direttamente dalla cartella Download.',
+    'su.1p': 'Scarica PadNook dalla pagina delle release e avvialo, anche direttamente dalla cartella Download.',
     'su.1c': 'Windows potrebbe mostrare "PC protetto da Windows" perché l\'exe non è firmato: clicca <b>Ulteriori informazioni → Esegui comunque</b>.',
     'su.2t': 'Installa', 'su.2d': 'Senza diritti di amministratore',
     'su.2p': 'Scegli <b>Installa PadNook</b>. Si copia nella tua cartella utente, aggiunge la voce nel menu Start e parte con Windows. Gli aggiornamenti arrivano da soli.',
@@ -877,7 +949,7 @@ const S = {
       ['Un\'app non compare nella lista del volume', 'Un\'app compare solo dopo aver riprodotto almeno un suono.'],
       ['La luminosità del monitor esterno non cambia', 'Attiva "DDC/CI" nel menu del monitor.'],
       ['Twitch, Streamlabs o Lightroom dicono "non connesso"', 'Il pannello dell\'integrazione nell\'editor mostra lo stato e l\'ultimo errore, passo per passo.'],
-      ['Come si disinstalla?', 'Impostazioni → App → PadNook → Disinstalla, oppure dal menu dell\'icona. Rimuove il programma, il collegamento, l\'avvio automatico e la regola del firewall; scegli tu se tenere i tuoi tasti.'],
+      ['Come si disinstalla?', 'Impostazioni → App → PadNook (Rust) → Disinstalla. Rimuove il programma, il collegamento, l\'avvio automatico e la regola del firewall; scegli tu se tenere i tuoi tasti.'],
     ],
   },
 };
@@ -922,7 +994,7 @@ function applyLang() {
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
   document.getElementById('ed-img').src = lang === 'it' ? 'editor-it.png' : 'editor-en.png';
   paintIcons();
-  renderDemo(); renderRows(); renderKT(); renderAP(); renderSetup(); renderInts(); renderFAQ();
+  renderDemo(); renderRows(); renderKT(); renderAP(); renderSetup(); renderNew(); renderInts(); renderFAQ();
 }
 document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
   lang = b.dataset.lang;
@@ -1391,7 +1463,7 @@ function renderSetup() {
   const n = suSel + 1; let h = `<h3>${t(`su.${n}t`)}</h3><p>${t(`su.${n}p`)}</p>`;
   if (n === 1) h += `<div class="step-foot"><a class="btn primary" href="https://github.com/AgaresFX/PadNook/releases/latest">${icon('download')}${t('dl.long')}</a></div><div class="callout">${t('su.1c')}</div>`;
   if (n === 2) h += `<div class="win"><div class="wt"><img src="icon.png" width="14" height="14" alt="">${t('su.2w')}</div><div class="wb"><div class="opt sel">${t('su.2a')}<small>${t('su.2as')}</small></div><div class="opt">${t('su.2b')}<small>${t('su.2bs')}</small></div></div></div>`;
-  if (n === 3) h += `<div class="pair"><div class="qr">${qrSvg()}</div><div><small>${t('su.3a')}</small><div style="margin:4px 0 14px" class="mono">http://192.168.1.10:8765</div><small>${t('su.3b')}</small><div class="pin">482 913</div></div></div><p style="font-size:12.5px;color:var(--muted)">${t('su.3x')}</p>`;
+  if (n === 3) h += `<div class="pair"><div class="qr">${qrSvg()}</div><div><small>${t('su.3a')}</small><div style="margin:4px 0 14px" class="mono">http://192.168.1.10:8766</div><small>${t('su.3b')}</small><div class="pin">482 913</div></div></div><p style="font-size:12.5px;color:var(--muted)">${t('su.3x')}</p>`;
   if (n === 4) {
     h += `<div class="seg" style="margin-top:16px" role="group"><button data-os="ios" aria-pressed="${suOS === 'ios'}">iPhone / iPad</button><button data-os="android" aria-pressed="${suOS === 'android'}">Android</button></div>`;
     h += `<ol>${t(suOS === 'ios' ? 'su.4i' : 'su.4n').map((x) => `<li>${x}</li>`).join('')}</ol>`;
@@ -1401,6 +1473,32 @@ function renderSetup() {
   const body = document.getElementById('su-body'); body.innerHTML = h;
   body.querySelectorAll('[data-nav]').forEach((b) => b.onclick = () => { suSel += +b.dataset.nav; renderSetup(); });
   body.querySelectorAll('[data-os]').forEach((b) => b.onclick = () => { suOS = b.dataset.os; renderSetup(); });
+}
+
+/* ---------- what's new ---------- */
+// The real themes of PadNook: background, key, dynamic key, active key, label, active label, radius, gap.
+const THEMES = [
+  ['#0e0f13', '#2b2f3a', '#1f2a3a', '#1f7a4a', '#ffffff', '#ffffff', 18, 12],
+  ['#0b1020', '#1b2440', '#1d2d52', '#2d5bd7', '#e8ecff', '#e8ecff', 16, 12],
+  ['#101010', '#1d1d1d', '#1a1a1a', '#b3261e', '#f2f2f2', '#f2f2f2', 10, 10],
+  ['#0f1714', '#1f3a2e', '#22402f', '#b7791f', '#eef5ef', '#eef5ef', 20, 12],
+  ['#e6e1d6', '#fbfaf6', '#f6f3ea', '#cfe3c8', '#2a2722', '#2a2722', 14, 12],
+  ['#000000', '#161616', '#161616', '#ffd400', '#ffffff', '#111111', 8, 8],
+];
+let nwSel = 0;
+const GRAPHS = [[22, 25, 24, 38, 61, 58, 66, 72, 64, 70, 68, 63], [48, 48, 49, 50, 54, 57, 59, 61, 62, 63, 63, 62], [30, 30, 31, 42, 52, 53, 54, 54, 55, 55, 54, 54], [4, 6, 5, 48, 82, 88, 85, 90, 60, 22, 8, 12]];
+const graph = (v) => `<svg class="graph" viewBox="0 0 110 100" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="M0 100${v.map((y, i) => `L${i * 10} ${100 - y}`).join('')}L110 100Z"/></svg>`;
+function renderNew() {
+  const k = t('nw.keys'); const val = ['63%', '62°', '8.7 GB', '12 MB/s', '71%'];
+  const [bg, key, dyn, on, label, onLabel, radius, gap] = THEMES[nwSel];
+  const pad = document.getElementById('nw-pad');
+  Object.entries({ '--t-bg': bg, '--t-key': key, '--t-dyn': dyn, '--t-on': on, '--t-label': label, '--t-onl': onLabel, '--t-r': radius + 'px', '--t-gap': gap + 'px' }).forEach(([n, v]) => pad.style.setProperty(n, v));
+  const live = val.map((v, i) => `<div class="key dyn">${GRAPHS[i] ? graph(GRAPHS[i]) : ''}<span class="big">${lang === 'it' ? v.replace('.', ',') : v}</span><span class="sub">${k[i]}</span></div>`).join('');
+  const plain = [['layout', ''], ['mic', ' on'], ['folder', ''], ['lock', '']].map(([ic, c], i) => `<div class="key${c}">${icon(ic)}<span>${k[i + 5]}</span></div>`).join('');
+  pad.innerHTML = `<div class="grid">${live}${plain}</div>`;
+  const box = document.getElementById('nw-themes');
+  box.innerHTML = t('nw.th').map((n, i) => `<button data-n="${i}" aria-pressed="${i === nwSel}"><i style="background:${THEMES[i][1]}"></i>${n}</button>`).join('');
+  box.querySelectorAll('button').forEach((b) => b.onclick = () => { nwSel = +b.dataset.n; renderNew(); box.querySelector(`[data-n="${nwSel}"]`).focus(); });
 }
 
 /* ---------- integrations ---------- */

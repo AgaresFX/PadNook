@@ -23,9 +23,9 @@ Ci sono due tipi di plugin, e un plugin può usarli entrambi:
 
 ## Dove stanno i plugin
 
-Ogni cartella in `%APPDATA%\PadNook\plugins` che contiene un `plugin.json` è un plugin. PadNook crea quella cartella con una breve guida (`PLUGIN.md`) e un esempio funzionante (`esempio`).
+Ogni cartella in `%APPDATA%\PadNook-rs\plugins` che contiene un `plugin.json` è un plugin. PadNook crea quella cartella con una breve guida (`PLUGIN.md`) e un esempio funzionante (`esempio`).
 
-Mentre sviluppi, modifica i file lì dentro e ricarica: icona di PadNook → *Plugin → Ricarica plugin*, oppure nell'editor *Servizi → Plugin → ↻ Ricarica*.
+Mentre sviluppi, modifica i file lì dentro e ricarica dall'editor: *Servizi → Plugin → ↻ Ricarica*.
 
 Gli utenti installano i plugin finiti da un solo [file `.pdk`](#distribuzione-il-file-pdk).
 
@@ -290,7 +290,7 @@ Compress-Archive -Path .\contatore\* -DestinationPath contatore.zip
 Rename-Item contatore.zip contatore.pdk
 ```
 
-L'utente lo installa trascinandolo sull'editor (*Servizi → Plugin*), con **Installa plugin…** nella stessa pagina, oppure dall'icona di PadNook (*Plugin → Installa plugin…*). Prima di installare, PadNook mostra nome, autore, versione, i programmi che il plugin può avviare e un avviso di sicurezza.
+L'utente lo installa trascinandolo sull'editor (*Servizi → Plugin*) o con **Installa plugin…** nella stessa pagina. Prima di installare, PadNook mostra nome, autore, versione, i programmi che il plugin può avviare e un avviso di sicurezza.
 
 - Se è già installato un plugin con lo stesso `id`, viene **aggiornato**: le impostazioni dell'utente restano e la vecchia cartella va nel Cestino.
 - **Disinstalla** sposta la cartella nel Cestino ed elimina impostazioni e segreti del plugin.

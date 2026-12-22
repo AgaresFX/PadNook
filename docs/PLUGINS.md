@@ -23,9 +23,9 @@ There are two kinds of plugin, and one plugin can mix both:
 
 ## Where plugins live
 
-Every folder in `%APPDATA%\PadNook\plugins` that contains a `plugin.json` is a plugin. PadNook creates that folder with a short guide (`PLUGIN.md`) and a working example (`esempio`).
+Every folder in `%APPDATA%\PadNook-rs\plugins` that contains a `plugin.json` is a plugin. PadNook creates that folder with a short guide (`PLUGIN.md`) and a working example (`esempio`).
 
-While you develop, edit the files in place and reload: tray icon → *Plugin → Reload plugins*, or in the editor *Services → Plugin → ↻ Reload*.
+While you develop, edit the files in place and reload in the editor: *Services → Plugin → ↻ Reload*.
 
 Users install finished plugins from a single [`.pdk` file](#packaging-the-pdk-file).
 
@@ -290,7 +290,7 @@ Compress-Archive -Path .\counter\* -DestinationPath counter.zip
 Rename-Item counter.zip counter.pdk
 ```
 
-Users install it by dragging it onto the editor (*Services → Plugin*), with **Install plugin…** on the same page, or from the tray icon (*Plugin → Install plugin…*). Before installing, PadNook shows the name, author, version, the programs the plugin can start and a security warning.
+Users install it by dragging it onto the editor (*Services → Plugin*) or with **Install plugin…** on the same page. Before installing, PadNook shows the name, author, version, the programs the plugin can start and a security warning.
 
 - If a plugin with the same `id` is installed, it is **updated**: the user's settings are kept and the old folder goes to the Recycle Bin.
 - **Uninstall** moves the folder to the Recycle Bin and deletes the plugin's settings and secrets.
