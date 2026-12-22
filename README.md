@@ -1,12 +1,12 @@
-# PadNook (Rust)
+# PadNook
 
 PadNook trasforma un telefono o un tablet in una pulsantiera per il computer: tocchi un tasto e il PC
 esegue una scorciatoia, apre un programma, spegne il microfono, cambia scena in OBS o crea una clip su
 Twitch. I tasti possono anche mostrare valori dal vivo, come gli spettatori, il carico della CPU o
 l'esposizione della foto aperta in Lightroom.
 
-Questa è l'edizione in Rust. Fa quello che fa la versione Windows di [PadNook](https://github.com/AgaresFX/PadNook),
-con gli stessi profili e la stessa app sul telefono, e funziona anche su macOS e Linux.
+Funziona su Windows, macOS e Linux. Dalla 2.0 è scritto in Rust; il codice della versione C# (fino alla
+1.21) è nel branch [legacy-csharp](../../tree/legacy-csharp).
 
 [English](#english) · [Novità](CHANGELOG.md)
 
@@ -32,12 +32,15 @@ Su macOS e Linux la stessa voce apre la pagina della release.
 Il telefono o il tablet deve essere sulla stessa rete Wi-Fi del computer. Apri l'indirizzo mostrato da
 PadNook (o inquadra il QR code) e aggiungi la pagina alla schermata Home.
 
-## Se usi già il PadNook classico
+## Se hai PadNook 1.x
 
-Al primo avvio l'edizione Rust copia tasti, impostazioni, immagini e dispositivi associati dal PadNook
-classico, quindi non devi rifare niente. Le due versioni hanno cartelle dei dati, regole del firewall e
-avvio automatico separati e possono restare installate insieme, ma conviene tenerne aperta una sola
-perché usano la stessa porta.
+Su Windows accetta l'aggiornamento proposto da PadNook: tasti, impostazioni, immagini, plugin e dispositivi
+associati passano alla versione nuova, che tiene la stessa porta, quindi i telefoni si ricollegano da soli.
+Windows chiede di nuovo il permesso per il firewall perché il programma cambia cartella. I dati vecchi
+restano in `%APPDATA%\PadNook`.
+
+Se invece installi la versione nuova da `PadNook-Setup.exe` accanto alla 1.x, i dati vengono copiati ma la
+porta diventa la 8766: il telefono va collegato al nuovo indirizzo.
 
 ## Cosa fa
 
@@ -56,6 +59,8 @@ Cosa funziona su ogni sistema: [PIATTAFORME.md](PIATTAFORME.md).
 
 - Windows: `.\build.ps1` (servono rustup con la toolchain `stable-x86_64-pc-windows-gnullvm` e llvm-mingw
   in `%LOCALAPPDATA%`). L'exe e `WebView2Loader.dll` finiscono in `dist`.
+- L'app del telefono e l'editor sono in `webapp` (React). `.\build.ps1 -SyncWeb` la ricompila in `web` prima
+  dell'exe (serve Node.js).
 - macOS: `bash build-mac.sh`. Linux: `bash build-linux.sh --deps` la prima volta, poi `bash build-linux.sh`
   (crea il .deb su Debian e Ubuntu, il .rpm su Fedora).
 - Una release: `.\release.ps1 -Version 2.0.2 -NotesFile note.md`. Il tag avvia anche la compilazione per
@@ -71,8 +76,9 @@ MIT, vedi [LICENSE](LICENSE). I crediti delle librerie usate sono in `assets/cre
 
 PadNook turns a phone or tablet into a macro pad for the computer: tap a key and the PC runs a shortcut,
 opens a program, mutes the microphone, switches an OBS scene or clips the stream on Twitch. Keys can also
-show live values, like viewers, CPU load or the exposure of the photo open in Lightroom. This Rust edition
-does what the Windows version of PadNook does and also runs on macOS and Linux.
+show live values, like viewers, CPU load or the exposure of the photo open in Lightroom. It runs on
+Windows, macOS and Linux. Since 2.0 it is written in Rust; the C# version (up to 1.21) is in the
+[legacy-csharp](../../tree/legacy-csharp) branch.
 
 From the [latest release](../../releases/latest):
 
@@ -84,4 +90,5 @@ From the [latest release](../../releases/latest):
 - **Ubuntu 24.04+, Debian 13, Mint 22:** `sudo apt install ./padnook-rs_*.deb` (amd64 or arm64).
 - **Fedora 43 or later:** `sudo dnf install ./padnook-rs-*.rpm` (x86_64 or aarch64).
 
-On its first start it copies keys, settings and paired devices from the classic PadNook.
+If you have PadNook 1.x on Windows, accept the update it offers: keys, settings, plugins and paired devices
+move to the new version, and phones reconnect on the same port. Windows asks for the firewall permission again.

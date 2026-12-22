@@ -2,7 +2,7 @@
 # Requires: rustup (stable-x86_64-pc-windows-gnullvm) and llvm-mingw in %LOCALAPPDATA%.
 # Usage: .\build.ps1            -> release build in dist\
 #        .\build.ps1 -Debug     -> debug build in target\debug\ (with WebView2Loader.dll)
-#        .\build.ps1 -SyncWeb   -> first copy the webapp from ..\StreamDeck\server\wwwroot
+#        .\build.ps1 -SyncWeb   -> first build the webapp (webapp\ -> web\, needs Node.js)
 param([switch]$Debug, [switch]$SyncWeb, [string]$CopyTo)
 
 $ErrorActionPreference = "Stop"
@@ -12,10 +12,12 @@ if (-not $llvm) { throw "llvm-mingw non trovato in %LOCALAPPDATA%" }
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$($llvm.FullName)\bin;$env:PATH"
 
 if ($SyncWeb) {
-    $src = Join-Path $root "..\StreamDeck\server\wwwroot"
-    if (-not (Test-Path $src)) { throw "wwwroot non trovata: $src" }
-    Remove-Item "$root\web" -Recurse -Force -ErrorAction SilentlyContinue
-    Copy-Item $src "$root\web" -Recurse
+    Push-Location "$root\webapp"
+    try {
+        if (-not (Test-Path node_modules)) { npm ci; if ($LASTEXITCODE) { throw "npm ci non riuscito" } }
+        npm run build
+        if ($LASTEXITCODE) { throw "Compilazione della webapp non riuscita" }
+    } finally { Pop-Location }
 }
 
 Push-Location $root

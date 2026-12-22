@@ -1,0 +1,21 @@
+name: Suggerisci una funzione · Suggest a feature
+description: Un'idea per un tasto, un'azione o un miglioramento · An idea for a key, an action or an improvement
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Cosa vorresti · What you'd like
+      description: Descrivi la funzione · Describe the feature
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: A cosa ti servirebbe · What you'd use it for
+      description: Un esempio concreto aiuta a farla bene · A concrete example helps get it right
+  - type: input
+    id: version
+    attributes:
+      label: Versione di PadNook · PadNook version
+      placeholder: es. 1.20.0

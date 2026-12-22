@@ -1,5 +1,11 @@
 # Novità
 
+## Prossima versione
+
+- Windows: chi ha PadNook 1.x (C#) passa a questa versione con l'aggiornamento automatico, con tasti,
+  impostazioni, immagini, plugin, dispositivi associati e porta
+- Gli aggiornamenti arrivano dalla repo principale, `AgaresFX/PadNook`
+
 ## 2.1.0
 
 - Aggiornamenti: quando esce una nuova versione si apre una finestra con le novità e i pulsanti

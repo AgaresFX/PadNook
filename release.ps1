@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
   Publishes a new PadNook (Rust) version on GitHub: sets the version, builds the Windows exe, writes
-  SHA256SUMS and creates the release with PadNook-Setup.exe (the download for new users), and PadNook.exe, WebView2Loader.dll and SHA256SUMS for the updater.
+  SHA256SUMS and creates the release with PadNook-Setup.exe (the download for new users), and PadNook.exe, WebView2Loader.dll and SHA256SUMS for the updater
+  (PadNook.exe.sha256 is for the updater of the C# version).
   Installed copies then offer the update. Pushing the tag also starts the macOS/Linux workflow, which
   attaches PadNook-rs-mac.dmg and the .deb and .rpm packages (x86_64 and ARM) to the same release.
 .EXAMPLE
@@ -11,7 +12,7 @@ param(
     [Parameter(Mandatory)] [string]$Version,
     [string]$Notes = '',
     [string]$NotesFile = '',
-    [string]$Repo = 'AgaresFX/PadNook-rs'
+    [string]$Repo = 'AgaresFX/PadNook'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -38,12 +39,16 @@ $sums = $files | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.To
 $sumsFile = Join-Path $dist 'SHA256SUMS'
 [IO.File]::WriteAllText($sumsFile, ($sums -join "`n") + "`n", $utf8)
 
+# Checksum read by the updater of the classic (C#) PadNook, up to 1.21: it moves those users to this edition
+$classicSum = Join-Path $dist 'PadNook.exe.sha256'
+[IO.File]::WriteAllText($classicSum, ($sums | Select-Object -First 1) + "`n", $utf8)
+
 # 4. Commit the version, tag and GitHub release
 git -C $root add Cargo.toml Cargo.lock
 git -C $root commit -m "Versione $Version" | Out-Null
 git -C $root push
 $setup = Join-Path $dist 'PadNook-Setup.exe'
-$ghArgs = @('release', 'create', "v$Version", $setup, $files[0], $files[1], $sumsFile, '--repo', $Repo, '--title', "PadNook $Version", '--target', 'main')
+$ghArgs = @('release', 'create', "v$Version", $setup, $files[0], $files[1], $sumsFile, $classicSum, '--repo', $Repo, '--title', "PadNook $Version", '--target', 'main')
 if ($NotesFile) { $ghArgs += @('--notes-file', $NotesFile) } elseif ($Notes) { $ghArgs += @('--notes', $Notes) } else { $ghArgs += '--generate-notes' }
 & gh @ghArgs
 if ($LASTEXITCODE) { throw "Creazione della release non riuscita" }

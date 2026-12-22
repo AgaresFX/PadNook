@@ -108,7 +108,7 @@ Version:        ${version}
 Release:        1
 Summary:        ${summary}
 License:        MIT
-URL:            https://github.com/AgaresFX/PadNook-rs
+URL:            https://github.com/AgaresFX/PadNook
 Requires:       gtk3, webkit2gtk4.1, libayatana-appindicator-gtk3, libxdo, alsa-lib, pulseaudio-utils
 Recommends:     ddcutil
 
