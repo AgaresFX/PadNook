@@ -47,8 +47,6 @@
 
 PadNook 2 is rewritten in Rust. It does what the C# version (1.x) did, and adds what follows.
 
-> These features arrive with the next release. Until then the [releases page](../../releases/latest) still offers version 1.21 (`PadNook.exe`).
-
 | New | What you get |
 |---|---|
 | **Claude builds your keys** | Claude Desktop or Claude Code on the same PC can create keys, pages and folders, move them and apply a theme. PadNook saves a copy of the profile before every change, and one button in the editor undoes it. Off until you turn it on (MCP server). |
@@ -325,8 +323,6 @@ The names of other products are trademarks of their owners. PadNook is not affil
 ## Novità di PadNook 2
 
 PadNook 2 è riscritto in Rust. Fa quello che faceva la versione C# (1.x) e aggiunge quello che segue.
-
-> Queste funzioni arrivano con la prossima release. Fino ad allora la [pagina delle release](../../releases/latest) offre ancora la 1.21 (`PadNook.exe`).
 
 | Novità | Cosa ottieni |
 |---|---|

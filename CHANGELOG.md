@@ -1,6 +1,6 @@
 # Novità
 
-## Prossima versione · Next version
+## 2.2.0
 
 - Workspace: un tasto apre insieme più programmi, siti, file e cartelle; l'elenco si può catturare da ciò
   che è aperto sul PC, con la posizione delle finestre (Windows)
