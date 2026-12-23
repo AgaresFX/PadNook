@@ -163,6 +163,8 @@ const RULE_NAME: &str = "PadNook (Rust)";
 pub fn apply_firewall_rule(port: u16) -> i32 {
     let program = exe_path();
     let _ = run_hidden("netsh", &format!("advfirewall firewall delete rule name=\"{RULE_NAME}\""), Duration::from_secs(15));
+    // Rules Windows added on its own for this exe (its prompt, closed or cancelled) block it and win over ours.
+    let _ = run_hidden("netsh", &format!("advfirewall firewall delete rule name=all dir=in program=\"{program}\""), Duration::from_secs(15));
     run_hidden(
         "netsh",
         &format!(
@@ -187,6 +189,13 @@ pub fn request_firewall_removal() {
 /// The full path of a running process.
 pub fn process_path(pid: u32) -> Option<String> {
     process::path_of(pid)
+}
+
+/// OK / Cancel question that opens above every other window.
+pub fn ask_ok_cancel_on_top(title: &str, text: &str) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{IDOK, MB_ICONINFORMATION, MB_OKCANCEL, MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW};
+    let (title, text) = (wide(title), wide(text));
+    unsafe { MessageBoxW(None, PCWSTR(text.as_ptr()), PCWSTR(title.as_ptr()), MB_OKCANCEL | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND) == IDOK }
 }
 
 /// Starts an elevated copy of the exe that creates the rule. False if cancelled or failed.

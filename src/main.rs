@@ -92,6 +92,14 @@ fn main() {
         }
     }
 
+    // The installed copy runs from a new path: the firewall rule must name it. The rule comes before the
+    // port is opened, otherwise Windows shows its own prompt and adds rules that block PadNook.
+    if (first_run || has("--installed")) && !app.dev {
+        if let Some(t) = ui::setup_firewall(app.port(), false) {
+            let _ = t.join();
+        }
+    }
+
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("tokio runtime");
     let start_error = rt.block_on(async {
         app.start();
@@ -114,10 +122,6 @@ fn main() {
     // The runtime keeps running on its worker threads while the UI owns the main thread.
     let _rt = Box::leak(Box::new(rt));
 
-    // The installed copy runs from a new path: the firewall rule must name it.
-    if (first_run || has("--installed")) && !app.dev && start_error.is_none() {
-        ui::setup_firewall(app.port(), false);
-    }
     if let Some(v) = args.iter().position(|a| a == "--updated").and_then(|i| args.get(i + 1)) {
         ui::toast("PadNook", &tr!("PadNook è stato aggiornato alla versione {0}.", v));
     }

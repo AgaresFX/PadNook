@@ -10,6 +10,8 @@
 - Windows: chi ha PadNook 1.x (C#) passa a questa versione con l'aggiornamento automatico, con tasti,
   impostazioni, immagini, plugin, dispositivi associati e porta
 - Gli aggiornamenti arrivano dalla repo principale, `AgaresFX/PadNook`
+- Windows: la regola del firewall viene chiesta prima di aprire la porta, e toglie i blocchi che Windows aveva
+  creato per PadNook e che impedivano al telefono di collegarsi
 
 English:
 
@@ -21,6 +23,8 @@ English:
 - Windows: PadNook 1.x (C#) moves to this version through the automatic update, with keys, settings,
   images, plugins, paired devices and port
 - Updates come from the main repository, `AgaresFX/PadNook`
+- Windows: the firewall rule is requested before the port is opened, and removes the blocks Windows had
+  created for PadNook, which kept the phone from connecting
 
 ## 2.1.0
 

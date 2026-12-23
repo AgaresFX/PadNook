@@ -538,25 +538,33 @@ impl Ui {
 }
 
 /// Asks (once, or always when forced) to create the firewall rule for incoming LAN connections.
-pub fn setup_firewall(port: u16, force: bool) {
+/// Returns the thread that creates it, or None if it is not needed or the user said no.
+pub fn setup_firewall(port: u16, force: bool) -> Option<std::thread::JoinHandle<()>> {
     if !platform::firewall_needed() {
-        return;
+        return None;
     }
     let (intro, auth) = if cfg!(windows) {
         (tr!("PadNook deve aggiungere una regola a Windows Firewall per accettare le connessioni "), tr!("Windows chiederà l'autorizzazione di amministratore."))
     } else {
         (tr!("PadNook deve aggiungere una regola al firewall del sistema per accettare le connessioni "), tr!("Ti verrà chiesta la password di amministratore."))
     };
+    let title = tr!("PadNook – Firewall");
+    let text = format!("{}{}{}", intro, tr!("dai dispositivi della rete locale sulla porta {0}.\n\n", port), auth);
+    // At startup PadNook waits for the answer: on Windows the question stays above the other windows.
+    #[cfg(windows)]
+    let ok = platform::ask_ok_cancel_on_top(&title, &text);
+    #[cfg(not(windows))]
     let ok = rfd::MessageDialog::new()
-        .set_title(tr!("PadNook – Firewall"))
-        .set_description(format!("{}{}{}", intro, tr!("dai dispositivi della rete locale sulla porta {0}.\n\n", port), auth))
+        .set_title(title)
+        .set_description(text)
         .set_buttons(rfd::MessageButtons::OkCancel)
         .set_level(rfd::MessageLevel::Info)
-        .show();
-    if ok != rfd::MessageDialogResult::Ok {
-        return;
+        .show()
+        == rfd::MessageDialogResult::Ok;
+    if !ok {
+        return None;
     }
-    std::thread::spawn(move || {
+    Some(std::thread::spawn(move || {
         if !platform::request_firewall_setup(port) && force {
             rfd::MessageDialog::new()
                 .set_title(tr!("PadNook – Firewall"))
@@ -568,5 +576,5 @@ pub fn setup_firewall(port: u16, force: bool) {
                 .set_level(rfd::MessageLevel::Warning)
                 .show();
         }
-    });
+    }))
 }
