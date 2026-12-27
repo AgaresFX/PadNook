@@ -374,7 +374,7 @@ export function SoundEditor({ value, onChange }: { value: SoundAction; onChange:
       {!stop && (
         <>
           <label className="field">
-            <span>{mac ? tr('File audio sul Mac (mp3, wav, m4a, aiff)') : tr('File audio sul PC (mp3, wav, wma, m4a)')}</span>
+            <span>{mac ? tr('File audio sul Mac (mp3, wav, m4a, aiff)') : tr('File audio sul PC (mp3, wav, ogg, flac, m4a)')}</span>
             <PathInput
               kind="sound"
               placeholder={isDesktop ? undefined : mac ? '~/Music/applauso.mp3' : os === 'linux' ? tr('~/Musica/applauso.mp3') : tr('%USERPROFILE%\\Music\\applauso.mp3')}

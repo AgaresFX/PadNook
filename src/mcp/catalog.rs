@@ -12,7 +12,7 @@ const ACTIONS: &[(&str, &str, &str, &str)] = &[
     ("mouse", "keyboard", "Mouse click, move or wheel.",
         "{ type:'mouse', op:'click'|'down'|'up'|'move'|'moveBy'|'scroll', button?:'left'|'right'|'middle', count?:1|2, x?, y?, dx?, dy?, amount? }"),
     ("macro", "keyboard", "A sequence of actions with delays (no nested macros, no navigation).",
-        "{ type:'macro', steps: { action: Action, delayMs: number }[] }"),
+        "{ type:'macro', steps: { action: Action, delayMs: number }[], repeat?: boolean } — repeat: starts over until the key is pressed again (delayMs of the last step = pause between rounds)"),
     ("launch", "programs", "Opens a program, file, folder or URL.",
         "{ type:'launch', target: string, args?: string, cwd?: string, ifOpen?:'new'|'focus'|'close', app?: string }"),
     ("workspace", "programs", "Opens a set of programs, sites, files and folders together (skipOpen: leave out what is already open, default true).",
@@ -31,10 +31,20 @@ const ACTIONS: &[(&str, &str, &str, &str)] = &[
         "{ type:'counter', name: string, op:'inc'|'dec'|'reset'|'set', step?, value? }"),
     ("timer", "counters", "Countdown or stopwatch.",
         "{ type:'timer', name: string, op:'toggle'|'start'|'pause'|'reset', mode?:'countdown'|'stopwatch', durationSec?, alertPc?, alertPhone? }"),
-    ("obs", "services", "OBS Studio (needs the OBS connection set up in PadNook).",
-        "{ type:'obs', app?:'obs', command:'streamToggle'|'streamStart'|'streamStop'|'recordToggle'|'recordPause'|'replaySave'|'replayToggle'|'virtualCam'|'scene'|'muteToggle', scene?, input? }"),
+    ("obs", "services", "OBS Studio or Streamlabs Desktop (app:'slobs'); needs its connection set up in PadNook.",
+        "{ type:'obs', app?:'obs'|'slobs', command:'streamToggle'|'streamStart'|'streamStop'|'recordToggle'|'recordPause'|'replaySave'|'replayToggle'|'virtualCam'|'scene'|'muteToggle', scene?, input? }"),
     ("http", "services", "HTTP request / webhook. Text fields may use {segreto:NAME} for secrets saved in PadNook.",
         "{ type:'http', method:'GET'|'POST'|'PUT'|'PATCH'|'DELETE'|'HEAD', url: string, headers?: {name,value}[], bodyType?:'none'|'json'|'text'|'form', body?, timeoutSec? }"),
+    ("twitch", "services", "The user's own Twitch channel (needs the Twitch login in PadNook). Texts may use {ora} {data} {appunti} {contatore:NAME}.",
+        "{ type:'twitch', command:'marker'|'clip'|'channel'|'commercial'|'chat'|'announce'|'shoutout'|'raid'|'raidCancel'|'chatMode'|'poll'|'pollEnd'|'prediction'|'predictionLock'|'predictionResolve'|'predictionCancel', description? (marker), title? (channel, poll, prediction), tags?: string[] (channel), length?: 30..180 s (commercial), message? (chat, announce), color?:'primary'|'blue'|'green'|'orange'|'purple' (announce), channel? (shoutout, raid), mode?:'slow'|'follower'|'sub'|'emote' and set?:'toggle'|'on'|'off' and seconds?, minutes? (chatMode), choices?: string[2..5] and durationSec? (poll), archive?: boolean (pollEnd), outcomes?: string[2..10] and windowSec? (prediction), outcome?: 1-based (predictionResolve) }"),
+    ("streamlabs", "services", "Streamlabs account (needs its tokens in PadNook): custom alert, reset of the donation total.",
+        "{ type:'streamlabs', command:'alert'|'resetTotal', alertType?:'follow'|'subscription'|'donation'|'host', message?, userMessage?, imageHref?, soundHref?, color?, durationMs? }"),
+    ("discord", "services", "Discord on this computer (needs the Discord login in PadNook).",
+        "{ type:'discord', command:'toggleMute'|'mute'|'unmute'|'toggleDeaf'|'deaf'|'undeaf'|'togglePtt'|'inputVolume'|'outputVolume'|'join'|'leave', level?: 0..100 (inputVolume) or 0..200 (outputVolume), channelId?: voice channel id (join) }"),
+    ("lightroom", "services", "Lightroom Classic (needs the PadNook plugin installed in Lightroom).",
+        "{ type:'lightroom', command:'inc'|'dec'|'reset'|'set'|'resetAll'|'autoTone'|'copy'|'paste'|'sync'|'preset'|'beforeAfter'|'undo'|'redo'|'rating'|'flag'|'label'|'next'|'prev'|'module', param?:'Exposure'|'Contrast'|'Highlights'|'Shadows'|'Whites'|'Blacks'|'Temperature'|'Tint'|'Vibrance'|'Saturation'|'Texture'|'Clarity'|'Dehaze' (inc, dec, reset, set), step?, value? (set), preset?: name, rating?: 0..5, flag?:'pick'|'reject'|'none', label?:'red'|'yellow'|'green'|'blue'|'purple'|'none', module?:'library'|'develop'|'map'|'book'|'slideshow'|'print'|'web' }"),
+    ("plugin", "services", "An action of an installed plugin: list_plugins gives the ids and the fields.",
+        "{ type:'plugin', plugin: plugin id, action: action id, fields: { [field id]: string|number|boolean } }"),
     ("variable", "logic", "Sets a named variable.", "{ type:'variable', name: string, op:'set'|'add'|'sub'|'toggle'|'reset', value?: string }"),
     ("if", "logic", "Runs one of two actions depending on conditions.",
         "{ type:'if', conditions: { subject: string, op:'on'|'off'|'eq'|'ne'|'gt'|'lt'|'contains'|'between'|'in', value?, value2? }[], match?:'all'|'any', then: Action|null, else: Action|null } — subjects: var:NAME, counter:NAME, toggle:KEYID, mic, vol, appvol:NAME, app.fg, app.open:NAME, time, weekday or a live source"),
@@ -70,7 +80,9 @@ pub fn describe(os: &str) -> Value {
         "linux" => notes.push(
             "This computer runs Linux: 'Win' in hotkeys is Super. Window management, foreground app and precise mouse positions need GNOME (with the PadNook extension) or an X11 session; on other Wayland desktops they are not available.".into(),
         ),
-        _ => {}
+        _ => notes.push(
+            "A hotkey in onPress may have hold: true: the keys stay down while the finger is on the key (push-to-talk, games). onLongPress and onDoubleTap of that key do not run.".into(),
+        ),
     }
 
     let slider_targets = if app_volume(os) { "'vol'|'mic'|'app'|'brightness'" } else { "'vol'|'mic'|'brightness'" };
@@ -78,7 +90,12 @@ pub fn describe(os: &str) -> Value {
     let mut sources = vec![
         "clock (format: time|timeSec|date|dateTime|weekday|dayMonth)", "cpu", "ram", "vol", "mic", "audio.out", "app.fg", "media",
         "weather:LAT,LON", "counter:NAME", "timer:NAME", "var:NAME", "obs.conn", "obs.stream", "obs.rec", "obs.scene", "obs.mute:INPUT",
-        "http:KEYID (request in key.live.http)",
+        "http:KEYID (request in key.live.http)", "slobs.conn", "slobs.stream", "slobs.rec", "slobs.replay", "slobs.scene", "slobs.mute:INPUT",
+        "streamlabs.conn", "streamlabs.last:donation|event", "streamlabs.total", "twitch.conn", "twitch.live", "twitch.viewers", "twitch.followers",
+        "twitch.subs", "twitch.uptime", "twitch.title", "twitch.last:follower|sub|raid|cheer|redeem|clip", "twitch.chat:slow|follower|sub|emote",
+        "discord.conn", "discord.mute", "discord.deaf", "discord.ptt", "discord.invol", "discord.outvol", "discord.channel",
+        "lr.conn", "lr.param:PARAM (e.g. lr.param:Exposure)", "lr.rating", "lr.flag", "lr.label", "lr.module",
+        "plugin:PLUGINID/SOURCEID (see list_plugins)",
     ];
     if app_volume(os) {
         sources.push("appvol:PROCESS");
@@ -101,4 +118,18 @@ pub fn describe(os: &str) -> Value {
         "liveSources": sources,
         "notes": notes,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::rules::ACTION_TYPES;
+
+    #[test]
+    fn every_action_type_is_described() {
+        for t in ACTION_TYPES {
+            assert!(ACTIONS.iter().any(|a| a.0 == *t), "{t} is missing");
+        }
+        assert_eq!(ACTIONS.len(), ACTION_TYPES.len());
+    }
 }

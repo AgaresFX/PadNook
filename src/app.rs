@@ -24,6 +24,7 @@ use crate::live::streamlabs::Streamlabs;
 use crate::live::twitch::Twitch;
 use crate::live::weather::WeatherService;
 use crate::web::hub::Hub;
+use crate::{log_error, log_info};
 use std::sync::Arc;
 use std::sync::atomic::AtomicU16;
 
@@ -33,6 +34,7 @@ pub struct App {
     pub security: Arc<SecurityStore>,
     pub pairing: Arc<PairingService>,
     pub toggles: Arc<ToggleStore>,
+    pub loops: crate::loops::Loops,
     pub secrets: Arc<SecretStore>,
     pub live: Arc<LiveService>,
     pub templating: Arc<Templating>,
@@ -89,6 +91,7 @@ impl App {
             security,
             pairing: Arc::new(PairingService::default()),
             toggles,
+            loops: Default::default(),
             secrets,
             live,
             templating,
@@ -128,6 +131,9 @@ impl App {
                 if let Some(app) = me.upgrade() {
                     app.live.rescan(&app.config);
                     app.poller.rescan(&app.config);
+                    if !app.loops.is_empty() {
+                        app.loops.keep_unchanged(&app.config.profiles());
+                    }
                 }
             });
         }
@@ -192,6 +198,30 @@ impl App {
         }
         self.plugins.start();
         self.automations.start(self);
+        self.clean_images();
+    }
+
+    /// Deletes the images no key uses any more: shortly after the start, then once a day.
+    fn clean_images(self: &Arc<Self>) {
+        let me = Arc::downgrade(self);
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+            while let Some(app) = me.upgrade() {
+                let _ = tokio::task::spawn_blocking(move || {
+                    let r = crate::core::images::referring_files(&app.paths.root, app.mcp.backups.dir()).and_then(|mut texts| {
+                        texts.push(serde_json::to_string(&app.config.profiles()).unwrap_or_default());
+                        app.images.clean(&texts, chrono::Utc::now().timestamp())
+                    });
+                    match r {
+                        Ok(0) => {}
+                        Ok(n) => log_info!("Unused images deleted: {n}"),
+                        Err(e) => log_error!("Unused images not checked: {e}"),
+                    }
+                })
+                .await;
+                tokio::time::sleep(std::time::Duration::from_secs(24 * 3600)).await;
+            }
+        });
     }
 
     pub fn flush_all(&self) {

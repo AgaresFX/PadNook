@@ -1,6 +1,7 @@
 //! Keyboard and mouse injection through SendInput. Regular keys are sent as hardware scan codes
 //! (layout independent, like pressing the physical key); media keys as virtual keys.
 
+use crate::holds::Part;
 use crate::util::AResult;
 use crate::{log_error, tr};
 use std::collections::HashMap;
@@ -17,6 +18,9 @@ struct Stroke {
     extended: bool,
     modifier: bool,
 }
+
+/// Media keys that repeat while held: volume down and up.
+const REPEATING_VKS: &[u16] = &[0xAE, 0xAF];
 
 const fn sc(scan: u16, extended: bool, modifier: bool) -> Stroke {
     Stroke { vk: 0, scan, extended, modifier }
@@ -215,13 +219,46 @@ fn send(inputs: &[INPUT]) -> AResult<()> {
     Ok(())
 }
 
+/// The keys of a combination in the order they go down: modifiers first, then the others.
+fn chord(names: &[String]) -> AResult<Vec<Stroke>> {
+    let strokes = names.iter().map(|n| resolve(n)).collect::<AResult<Vec<_>>>()?;
+    if strokes.is_empty() {
+        return Err(tr!("Nessun tasto configurato"));
+    }
+    Ok(strokes.iter().filter(|s| s.modifier).chain(strokes.iter().filter(|s| !s.modifier)).copied().collect())
+}
+
+fn chord_down(keys: &[Stroke]) -> AResult<()> {
+    // Blocked halfway: the keys already down must not stay so.
+    send(&keys.iter().map(|k| key(*k, false)).collect::<Vec<_>>()).inspect_err(|_| {
+        let _ = chord_up(keys);
+    })
+}
+
+fn chord_up(keys: &[Stroke]) -> AResult<()> {
+    send(&keys.iter().rev().map(|k| key(*k, true)).collect::<Vec<_>>())
+}
+
 /// Presses the keys together: modifiers first, then the others in order; released in reverse.
 pub fn send_chord(names: &[String]) -> AResult<()> {
-    let strokes = names.iter().map(|n| resolve(n)).collect::<AResult<Vec<_>>>()?;
-    let ordered: Vec<Stroke> = strokes.iter().filter(|s| s.modifier).chain(strokes.iter().filter(|s| !s.modifier)).copied().collect();
-    send(&ordered.iter().map(|k| key(*k, false)).collect::<Vec<_>>())?;
+    let keys = chord(names)?;
+    chord_down(&keys)?;
     std::thread::sleep(Duration::from_millis(15)); // some apps ignore zero-length presses
-    send(&ordered.iter().rev().map(|k| key(*k, true)).collect::<Vec<_>>())
+    chord_up(&keys)
+}
+
+/// Keys kept down while the finger is on a key of the device: down, repeated, up.
+pub fn hold(names: &[String], part: Part) -> AResult<()> {
+    let keys = chord(names)?;
+    match part {
+        Part::Down => chord_down(&keys),
+        Part::Up => chord_up(&keys),
+        // Only the last key repeats, as on a keyboard. Not play/pause and the like: each one would count.
+        Part::Repeat => match keys.last().filter(|k| !k.modifier && (k.scan != 0 || REPEATING_VKS.contains(&k.vk))) {
+            Some(k) => send(&[key(*k, false)]),
+            None => Ok(()),
+        },
+    }
 }
 
 /// Types text as Unicode characters (independent of the keyboard layout). Newlines press Enter.
@@ -323,5 +360,27 @@ pub fn allow_foreground_for_launched_apps() {
     unsafe {
         let _ = SendInput(&[key(none, false), key(none, true)], size_of::<INPUT>() as i32);
         let _ = windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(u32::MAX);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn is_down(vk: VIRTUAL_KEY) -> bool {
+        (unsafe { GetAsyncKeyState(vk.0 as i32) } as u16) & 0x8000 != 0
+    }
+
+    /// Really presses Shift+F24 (no program uses it): both stay down until released.
+    #[test]
+    fn held_keys_stay_down_until_released() {
+        let names = ["Shift".to_string(), "F24".to_string()];
+        hold(&names, Part::Down).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        let held = hold(&names, Part::Repeat).map(|_| (is_down(VK_SHIFT), is_down(VK_F24)));
+        hold(&names, Part::Up).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(held, Ok((true, true)));
+        assert_eq!((is_down(VK_SHIFT), is_down(VK_F24)), (false, false));
     }
 }

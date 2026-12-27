@@ -285,7 +285,16 @@ export function actionSummary(a: Action | null): string {
 
 const DEFAULT_GAP = 50;
 
-export function MacroEditor({ value, onChange }: { value: MacroAction; onChange: (a: Action) => void }) {
+export function MacroEditor({
+  value,
+  onChange,
+  canRepeat,
+}: {
+  value: MacroAction;
+  onChange: (a: Action) => void;
+  /** Run by a key, which can stop it too. */
+  canRepeat: boolean;
+}) {
   const steps = value.steps;
   const [open, setOpen] = useState<number | null>(steps.length === 1 ? 0 : null);
   const [testing, setTesting] = useState(false);
@@ -405,6 +414,21 @@ export function MacroEditor({ value, onChange }: { value: MacroAction; onChange:
           {tr('Altro')}
         </button>
       </div>
+
+      {canRepeat && (
+        <>
+          <Toggle
+            label={tr('Ripeti finché non premo di nuovo il tasto')}
+            checked={!!value.repeat}
+            onChange={(repeat) => onChange({ ...value, repeat: repeat || undefined })}
+          />
+          {value.repeat && (
+            <p className="muted small hint">
+              {tr('L’attesa dopo l’ultimo passo è la pausa tra un giro e l’altro. «Prova la macro» fa un giro solo.')}
+            </p>
+          )}
+        </>
+      )}
 
       <div className="macro-foot">
         <button type="button" className="btn primary" disabled={testing || steps.length === 0} onClick={test}>

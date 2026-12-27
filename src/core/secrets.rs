@@ -5,7 +5,6 @@
 
 use crate::core::config::ConfigStore;
 use crate::platform;
-use crate::util::JsonExt;
 use crate::{log_info, tr};
 use base64::Engine;
 use serde_json::{Value, json};
@@ -25,26 +24,18 @@ fn decrypt(stored: Option<&str>) -> Option<String> {
 impl SecretStore {
     pub fn new(config: Arc<ConfigStore>) -> Self {
         let s = Self { config };
-        s.remove_unreadable();
+        s.log_unreadable();
         s
     }
 
-    /// Drops the entries this user cannot decrypt (other user, config copied from another PC).
-    fn remove_unreadable(&self) {
+    /// Entries this user cannot decrypt (a portable copy opened on another PC, a locked key store) stay
+    /// saved: they work again where they were written. Until then they count as missing.
+    fn log_unreadable(&self) {
         let Some(o) = self.config.setting("secrets").as_object().cloned() else { return };
         let bad: Vec<String> = o.iter().filter(|(_, v)| decrypt(v.as_str()).is_none()).map(|(k, _)| k.clone()).collect();
-        if bad.is_empty() {
-            return;
+        if !bad.is_empty() {
+            log_info!("{} saved secret(s) cannot be decrypted here (kept): {}", bad.len(), bad.join(", "));
         }
-        self.config.update_settings(|s| {
-            if let Some(so) = s.get_mut("secrets").and_then(Value::as_object_mut) {
-                for k in &bad {
-                    so.remove(k);
-                }
-            }
-        });
-        self.config.flush();
-        log_info!("Removed {} saved secret(s) that cannot be decrypted: {}", bad.len(), bad.join(", "));
     }
 
     pub fn clean_name(name: Option<&str>) -> Result<String, String> {
@@ -61,13 +52,13 @@ impl SecretStore {
         Ok(n.to_string())
     }
 
-    /// Names visible to the editor (internal ones excluded).
+    /// Names visible to the editor (internal and unreadable ones excluded).
     pub fn names(&self) -> Vec<String> {
         let mut v: Vec<String> = self
             .config
             .setting("secrets")
             .as_object()
-            .map(|o| o.keys().filter(|k| !k.starts_with("__")).cloned().collect())
+            .map(|o| o.iter().filter(|(k, v)| !k.starts_with("__") && decrypt(v.as_str()).is_some()).map(|(k, _)| k.clone()).collect())
             .unwrap_or_default();
         v.sort_by_key(|s| s.to_lowercase());
         v
@@ -80,12 +71,7 @@ impl SecretStore {
     }
 
     pub fn get(&self, name: &str) -> Option<String> {
-        let stored = self.find(name)?;
-        let v = decrypt(Some(&stored));
-        if v.is_none() {
-            log_info!("Secret '{name}' cannot be decrypted");
-        }
-        v
+        decrypt(self.find(name).as_deref())
     }
 
     pub fn set(&self, name: &str, value: &str) -> Result<(), String> {
@@ -118,12 +104,28 @@ impl SecretStore {
         removed
     }
 
+    /// True if the secret is saved and can be read on this PC.
     pub fn has(&self, name: &str) -> bool {
-        self.find(name).is_some()
+        self.get(name).is_some()
     }
 }
 
-#[allow(dead_code)]
-fn _unused(v: &Value) -> Option<&str> {
-    v.s("x")
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::paths::AppPaths;
+
+    #[test]
+    fn unreadable_secrets_are_kept_but_count_as_missing() {
+        let paths = AppPaths::test("secrets");
+        std::fs::write(paths.config_file(), r#"{"settings":{"secrets":{"Webhook":"altro-pc:AAAA"}},"profiles":[]}"#).unwrap();
+        let secrets = SecretStore::new(Arc::new(ConfigStore::load(&paths)));
+        assert!(!secrets.has("Webhook"));
+        assert_eq!(secrets.get("webhook"), None);
+        assert!(secrets.names().is_empty());
+        secrets.config.flush();
+        // Still on disk after a restart.
+        assert_eq!(ConfigStore::load(&paths).setting("secrets")["Webhook"], "altro-pc:AAAA");
+        let _ = std::fs::remove_dir_all(&paths.root);
+    }
 }

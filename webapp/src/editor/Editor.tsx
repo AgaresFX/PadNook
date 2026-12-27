@@ -727,7 +727,7 @@ function KeyInspector({ k, pageId }: { k: Key; pageId: string }) {
             <>
               {(k.kind === 'action' || k.kind === 'dynamic') && (
                 <Section title={tr('Quando premi il tasto')}>
-                  <ActionEditor value={k.onPress} onChange={setPress} />
+                  <ActionEditor tap value={k.onPress} onChange={setPress} />
                 </Section>
               )}
 

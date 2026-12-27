@@ -67,6 +67,16 @@ impl AppPaths {
         let _ = std::fs::create_dir_all(p.logs_dir());
         p
     }
+
+    /// An empty data folder for a test.
+    #[cfg(test)]
+    pub fn test(name: &str) -> Self {
+        let root = std::env::temp_dir().join(format!("padnook-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let p = Self { root, created: true, imported: false };
+        std::fs::create_dir_all(p.images_dir()).unwrap();
+        p
+    }
 }
 
 fn base_dir() -> PathBuf {

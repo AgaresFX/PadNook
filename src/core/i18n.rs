@@ -114,3 +114,40 @@ macro_rules! tr {
         $crate::core::i18n::f($s, &[$(&$a as &dyn std::fmt::Display),+])
     };
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    fn sources(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                sources(&p, out);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                out.push(p);
+            }
+        }
+    }
+
+    /// Every text in tr!("…") has its English version.
+    #[test]
+    fn every_text_is_translated() {
+        let re = regex::Regex::new(r#"\btr!\(\s*("(?:[^"\\]|\\.)*")"#).unwrap();
+        let mut files = Vec::new();
+        sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
+        let mut missing = Vec::new();
+        for f in files.iter().filter(|f| !f.ends_with("core/i18n.rs")) {
+            let code = std::fs::read_to_string(f).unwrap();
+            for c in re.captures_iter(&code) {
+                // The escapes used in these texts are the same in JSON.
+                let text: String = serde_json::from_str(&c[1]).unwrap_or_else(|e| panic!("{}: {} ({e})", f.display(), &c[1]));
+                if !EN.contains_key(&text) {
+                    missing.push(format!("{}: {text}", f.display()));
+                }
+            }
+        }
+        assert!(missing.is_empty(), "missing in assets/en.json:\n{}", missing.join("\n"));
+    }
+}

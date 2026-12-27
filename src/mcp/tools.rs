@@ -172,7 +172,7 @@ pub async fn call(app: &Arc<App>, name: &str, args: &Value) -> Value {
         "get_profile" => req(args, "profileId").and_then(|id| find_profile(app, id)),
         "get_page" => get_page(app, args),
         "list_actions" => Ok(super::catalog::describe(platform::OS)),
-        "list_plugins" => Ok(json!({ "plugins": [], "note": "This edition of PadNook does not support plugins yet." })),
+        "list_plugins" => Ok(list_plugins(app)),
         "list_themes" => Ok(json!({ "themes": themes::describe() })),
         "create_key" => create_key(app, args).await,
         "update_key" => update_key(app, args).await,
@@ -273,6 +273,25 @@ fn list_profiles(app: &App) -> Value {
         })
         .collect();
     json!({ "profiles": list })
+}
+
+/// What keys can use of each plugin (its settings stay out: they are the user's data).
+fn list_plugins(app: &App) -> Value {
+    let plugins: Vec<Value> = app
+        .plugins
+        .describe()
+        .arr("plugins")
+        .into_iter()
+        .flatten()
+        .map(|p| {
+            let mut out = Map::new();
+            for k in ["id", "name", "description", "enabled", "actions", "sources"] {
+                out.insert(k.into(), p.get(k).cloned().unwrap_or(Value::Null));
+            }
+            Value::Object(out)
+        })
+        .collect();
+    json!({ "plugins": plugins })
 }
 
 /// Letter used for a key in the ASCII grid.

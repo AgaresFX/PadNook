@@ -10,7 +10,7 @@ use chrono::{DateTime, FixedOffset, Local};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -68,20 +68,16 @@ fn now() -> DateTime<FixedOffset> {
 impl SecurityStore {
     pub fn load(paths: &AppPaths) -> Self {
         let file = paths.security_file();
-        let data = match std::fs::read_to_string(&file) {
-            Ok(s) => serde_json::from_str(s.trim_start_matches('\u{feff}')).unwrap_or_else(|e| {
-                log_error!("security.json is invalid, devices must be paired again: {e}");
-                SecurityData::default()
-            }),
-            Err(_) => SecurityData::default(),
-        };
-        let inner = Arc::new(Mutex::new(Inner { data, dirty: false }));
+        let (data, restored) = read_data(&file);
+        let inner = Arc::new(Mutex::new(Inner { data, dirty: restored }));
         let save = {
             let inner = inner.clone();
             let file = file.clone();
             SaveTimer::new(Duration::from_millis(500), move || flush_impl(&inner, &file))
         };
-        Self { file, inner, save, devices_changed: Event::default() }
+        let store = Self { file, inner, save, devices_changed: Event::default() };
+        store.flush();
+        store
     }
 
     fn mark_dirty(&self, g: &mut Inner) {
@@ -197,7 +193,34 @@ impl SecurityStore {
     }
 }
 
-fn flush_impl(inner: &Mutex<Inner>, file: &std::path::Path) {
+/// The saved data, and whether they come from security.json.bak because security.json is damaged. The
+/// damaged file is set aside, so the next save does not copy it over the good .bak.
+fn read_data(file: &Path) -> (SecurityData, bool) {
+    let read = |f: &Path| -> Result<SecurityData, String> {
+        let text = std::fs::read_to_string(f).map_err(|e| e.to_string())?;
+        serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())
+    };
+    if !file.exists() {
+        return (SecurityData::default(), false);
+    }
+    let error = match read(file) {
+        Ok(data) => return (data, false),
+        Err(e) => e,
+    };
+    let _ = std::fs::rename(file, file.with_extension(format!("json.broken-{}", Local::now().format("%Y%m%d%H%M%S"))));
+    match read(&file.with_extension("json.bak")) {
+        Ok(data) => {
+            log_error!("security.json is invalid ({error}), restored from security.json.bak");
+            (data, true)
+        }
+        Err(_) => {
+            log_error!("security.json is invalid, devices must be paired again: {error}");
+            (SecurityData::default(), false)
+        }
+    }
+}
+
+fn flush_impl(inner: &Mutex<Inner>, file: &Path) {
     let text = {
         let mut g = inner.lock();
         if !g.dirty {
@@ -219,4 +242,30 @@ fn sanitize_name(name: &str) -> String {
 
 fn hash_token(token: &str) -> String {
     hex::encode_upper(Sha256::digest(token.as_bytes()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn damaged_file_is_restored_from_the_previous_version() {
+        let paths = AppPaths::test("security");
+        let store = SecurityStore::load(&paths);
+        let (_, token) = store.create_device("Telefono");
+        store.flush();
+        store.authenticate(&token).unwrap();
+        store.flush(); // now there is a .bak
+        std::fs::write(paths.security_file(), b"{\"devices\": [{\"id\"\0\xff").unwrap();
+
+        for _ in 0..2 {
+            let again = SecurityStore::load(&paths);
+            assert_eq!(again.devices().len(), 1);
+            assert!(again.authenticate(&token).is_some());
+            again.flush();
+        }
+        // The damaged file did not replace the good copy.
+        assert!(std::fs::read_to_string(paths.root.join("security.json.bak")).unwrap().contains("Telefono"));
+        let _ = std::fs::remove_dir_all(&paths.root);
+    }
 }

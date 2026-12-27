@@ -1,6 +1,6 @@
 import { tr } from '../i18n';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { pressKey, sendSlider, tapSlider } from '../net/client';
+import { holdKey, isHoldKey, pressKey, sendSlider, tapSlider } from '../net/client';
 import { useDeck } from '../state/store';
 import type { Cell, Key, KeyStyle, Layout, LiveValue, PressAnim } from '../types';
 import type { Placement } from '../lib/layout';
@@ -135,9 +135,14 @@ export function KeyView({ p, pageId, layout, cellW, cellH, editing, selected, dr
     if (commit) drag?.end(key.id, e.clientX, e.clientY, d.grab);
     else drag?.cancel();
   };
-  const hasLong = !!key.onLongPress && !editing;
-  const hasDouble = !!key.onDoubleTap && !editing && key.kind !== 'folder' && key.kind !== 'slider' && key.kind !== 'mixer';
+  // Hotkeys held while the finger is on the key: the touch belongs to them, no other gestures.
+  const holds = !editing && isHoldKey(key);
+  const releaseHold = useRef<(() => void) | null>(null);
+  useEffect(() => () => releaseHold.current?.(), []); // the page changed under the finger
+  const hasLong = !!key.onLongPress && !editing && !holds;
+  const hasDouble = !!key.onDoubleTap && !editing && !holds && key.kind !== 'folder' && key.kind !== 'slider' && key.kind !== 'mixer';
   const toggleOn = useDeck((st) => key.kind === 'toggle' && !!st.toggles[key.id]);
+  const running = useDeck((st) => st.running.includes(key.id));
   // {var:…} {counter:…} {timer:…} in the key's texts: subscribe only to those values (joined as one string).
   const refs = keyRefs(key);
   const refJoined = useDeck((st) => (refs.length ? refs.map((r) => st.live[r]?.text ?? '—').join(SEP) : ''));
@@ -176,6 +181,12 @@ export function KeyView({ p, pageId, layout, cellW, cellH, editing, selected, dr
     }
     state.current.consumed = false;
 
+    if (holds) {
+      releaseHold.current?.();
+      releaseHold.current = holdKey(key, pageId);
+      if (!releaseHold.current) flash(el, 'failed');
+      return;
+    }
     if (!hasLong && !hasDouble) {
       // Fire immediately on touch: no waiting for click/pointerup.
       if (!pressKey(key, pageId, 'press')) flash(el, 'failed');
@@ -197,6 +208,8 @@ export function KeyView({ p, pageId, layout, cellW, cellH, editing, selected, dr
     }
     if (state.current.pointer !== e.pointerId) return;
     state.current.pointer = -1;
+    releaseHold.current?.();
+    releaseHold.current = null;
     const el = e.currentTarget;
     el.classList.remove('pressed', 'long');
     if (key.style.pressAnim === 'bounce') flash(el, 'bounce-out');
@@ -355,7 +368,7 @@ export function KeyView({ p, pageId, layout, cellW, cellH, editing, selected, dr
   const s = refValues ? { ...s0, label: { ...s0.label, text: fillRefs(s0.label.text, refValues) } } : s0;
   return (
     <div
-      className={`key anim-${key.style.pressAnim ?? 'scale'}${selected ? ' selected' : ''}${editing ? ' editing' : ''}${toggleOn ? ' toggle-on' : ''}${liveCfg ? ' live' : ''}${editing && doesNothing(key) ? ' no-action' : ''}${s.bg.url ? ' has-cover' : ''}`}
+      className={`key anim-${key.style.pressAnim ?? 'scale'}${selected ? ' selected' : ''}${editing ? ' editing' : ''}${toggleOn || running ? ' toggle-on' : ''}${liveCfg ? ' live' : ''}${editing && doesNothing(key) ? ' no-action' : ''}${s.bg.url ? ' has-cover' : ''}`}
       title={editing && doesNothing(key) ? tr('Questo tasto non fa ancora niente: scegli un’azione') : undefined}
       style={{
         ['--key-glow' as string]: s.bg.color,
