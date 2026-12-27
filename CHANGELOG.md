@@ -1,6 +1,6 @@
 # Novità
 
-## Prossima versione
+## 2.3.0
 
 - Windows: versione portatile, `PadNook-Portable.zip`. Se accanto a `PadNook.exe` c'è una cartella `data`,
   tasti, impostazioni, immagini e plugin restano lì e PadNook non chiede di essere installato
