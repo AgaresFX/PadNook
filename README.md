@@ -90,7 +90,7 @@ Tap a key on your phone and the PC runs the action: a keyboard shortcut, a progr
    - adds a **Start menu** shortcut and an entry in **Settings → Apps**;
    - starts with Windows.
 
-   No administrator rights are needed, and you can delete the downloaded file afterwards. To use it without installing, download `PadNook.exe` and choose “Run without installing”: it has no automatic updates.
+   No administrator rights are needed, and you can delete the downloaded file afterwards. To use it without installing, see [Portable version](#portable-version).
 3. On first start it:
    - asks to create a **Windows Firewall rule**. This needs administrator approval once, and the rule only accepts the local network;
    - shows the **address, a QR code and a pairing code**.
@@ -103,6 +103,17 @@ Tap a key on your phone and the PC runs the action: a keyboard shortcut, a progr
      3. choose *Install app* from the **⋮** menu.
 
 > Windows may show the SmartScreen warning ("Windows protected your PC") because the exe is not signed: *More info → Run anyway*.
+
+### Portable version
+
+1. Download `PadNook-Portable.zip` from the [releases page](../../releases/latest) and extract it wherever you like, even on a USB stick.
+2. Open `PadNook.exe`. Keys, settings, images and plugins stay in the `data` folder next to it.
+
+- PadNook is portable whenever there is a folder named `data` next to `PadNook.exe`. Without it, the data goes to `%APPDATA%\PadNook-rs`.
+- To bring your current keys along, close PadNook and copy the contents of `%APPDATA%\PadNook-rs` into `data`.
+- There are no automatic updates: replace `PadNook.exe` with the new one and keep `data`.
+- On another PC, choose **Configure firewall…** from the tray icon menu, otherwise the phone may not connect.
+- Saved credentials (OBS, Twitch, webhooks…) are encrypted for your Windows user. On another PC PadNook cannot read them and deletes them, so you have to enter them again.
 
 ## macOS
 
@@ -254,6 +265,7 @@ Click the icon to open the **editor**. Right click:
 ## Data and uninstalling
 
 - The data (configuration, images, plugins) is in `%APPDATA%\PadNook-rs`; the program in `%LOCALAPPDATA%\Programs\PadNook-rs`.
+  In the portable version the data is in the `data` folder next to `PadNook.exe`.
   On macOS the data is in `~/Library/Application Support/PadNook-rs`, on Linux in `~/.config/PadNook-rs`.
 - **Uninstall**: *Settings → Apps → PadNook (Rust) → Uninstall*.
   - It removes the program, the shortcut, the autostart entry and the firewall rule.
@@ -367,7 +379,7 @@ Tocchi un tasto sul telefono e il PC esegue l'azione: una scorciatoia, un progra
    - crea il collegamento nel **menu Start** e la voce in **Impostazioni → App**;
    - si avvia con Windows.
 
-   Non servono permessi di amministratore e il file scaricato si può cancellare. Per usarlo senza installarlo scarica `PadNook.exe` e scegli «Avvia senza installare»: non ha gli aggiornamenti automatici.
+   Non servono permessi di amministratore e il file scaricato si può cancellare. Per usarlo senza installarlo vedi [Versione portatile](#versione-portatile).
 3. Al primo avvio:
    - chiede di creare una **regola del firewall di Windows**: serve l'autorizzazione di amministratore, una volta sola, e la regola accetta solo la rete locale;
    - mostra **indirizzo, QR code e codice di accoppiamento**.
@@ -380,6 +392,17 @@ Tocchi un tasto sul telefono e il PC esegue l'azione: una scorciatoia, un progra
      3. dal menu **⋮** scegli *Installa app*.
 
 > Windows potrebbe mostrare l'avviso SmartScreen ("PC protetto") perché l'exe non è firmato: *Ulteriori informazioni → Esegui comunque*.
+
+### Versione portatile
+
+1. Scarica `PadNook-Portable.zip` dalla [pagina delle release](../../releases/latest) ed estrailo dove vuoi, anche su una chiavetta USB.
+2. Apri `PadNook.exe`. Tasti, impostazioni, immagini e plugin restano nella cartella `data` accanto al programma.
+
+- PadNook è portatile quando accanto a `PadNook.exe` c'è una cartella chiamata `data`. Se manca, i dati vanno in `%APPDATA%\PadNook-rs`.
+- Per portare con te i tasti che hai già, chiudi PadNook e copia il contenuto di `%APPDATA%\PadNook-rs` in `data`.
+- Non ci sono aggiornamenti automatici: sostituisci `PadNook.exe` con quello nuovo e tieni `data`.
+- Su un altro PC scegli **Configura firewall…** dal menu dell'icona, altrimenti il telefono potrebbe non collegarsi.
+- Le credenziali salvate (OBS, Twitch, webhook…) sono cifrate per il tuo utente Windows. Su un altro PC PadNook non riesce a leggerle e le elimina, quindi vanno inserite di nuovo.
 
 ## macOS
 
@@ -531,6 +554,7 @@ Clic sull'icona: si apre l'**editor**. Clic destro:
 ## Dati e disinstallazione
 
 - I dati (configurazione, immagini, plugin) sono in `%APPDATA%\PadNook-rs`; il programma in `%LOCALAPPDATA%\Programs\PadNook-rs`.
+  Nella versione portatile i dati sono nella cartella `data` accanto a `PadNook.exe`.
   Su macOS i dati sono in `~/Library/Application Support/PadNook-rs`, su Linux in `~/.config/PadNook-rs`.
 - **Disinstallare**: *Impostazioni → App → PadNook (Rust) → Disinstalla*.
   - Rimuove programma, collegamento, avvio automatico e regola del firewall.

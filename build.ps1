@@ -46,6 +46,14 @@ if ($Debug) {
 
     # PadNook-Setup.exe: the same exe (it carries the dll), named so that new users pick it.
     Copy-Item "$out\PadNook.exe" "$out\PadNook-Setup.exe" -Force
+
+    # PadNook-Portable.zip: exe, dll and the empty "data" folder that keeps everything next to the exe.
+    # Always from a clean folder, so no personal data ends up in the zip.
+    $portable = "$root\target\PadNook-Portable"
+    if (Test-Path $portable) { Remove-Item $portable -Recurse -Force }
+    New-Item -ItemType Directory -Force "$portable\data" | Out-Null
+    Copy-Item "$out\PadNook.exe", "$out\WebView2Loader.dll" $portable
+    Compress-Archive -Path $portable -DestinationPath "$out\PadNook-Portable.zip" -Force
 }
 
 if ($CopyTo) {

@@ -49,9 +49,12 @@ fn main() {
         if !dev && !install::is_running_installed() && !has("--restart") && !autostart {
             // PadNook-Setup.exe is the same exe under another name: it only offers to install.
             let setup = has("--setup") || std::env::current_exe().ok().and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase().contains("setup"))).unwrap_or(false);
-            match install::prompt_install(setup) {
-                install::Prompt::RunPortable => {}
-                _ => return,
+            // Portable copy ("data" folder next to the exe): nothing to ask.
+            if setup || core::paths::AppPaths::portable_dir().is_none() {
+                match install::prompt_install(setup) {
+                    install::Prompt::RunPortable => {}
+                    _ => return,
+                }
             }
         }
     }

@@ -1,7 +1,8 @@
 //! Locations of the persisted data. Default: %APPDATA%\PadNook-rs (Windows),
 //! ~/Library/Application Support/PadNook-rs (macOS), ~/.config/PadNook-rs (Linux).
-//! PADNOOK_DATA overrides it (development/testing). On the very first start the data of the
-//! classic PadNook (.NET) is copied over, so keys and paired devices carry across.
+//! Portable mode (Windows): a "data" folder next to PadNook.exe is used instead.
+//! PADNOOK_DATA overrides both (development/testing). On the very first start the data of the
+//! classic PadNook (.NET) is copied over, so keys and paired devices carry across (not in portable mode).
 
 use std::path::{Path, PathBuf};
 
@@ -34,8 +35,17 @@ impl AppPaths {
     pub fn data_root() -> PathBuf {
         match std::env::var("PADNOOK_DATA").ok().filter(|s| !s.trim().is_empty()) {
             Some(d) => PathBuf::from(d),
-            None => base_dir().join("PadNook-rs"),
+            None => Self::portable_dir().unwrap_or_else(|| base_dir().join("PadNook-rs")),
         }
+    }
+
+    /// The "data" folder next to the exe, if there is one. The installed copy never uses it:
+    /// uninstalling removes its whole folder.
+    pub fn portable_dir() -> Option<PathBuf> {
+        if !cfg!(windows) || crate::install::is_installed_copy() {
+            return None;
+        }
+        data_beside(&std::env::current_exe().ok()?)
     }
 
     /// from_classic: this copy replaces the classic PadNook, so the imported data keep its port
@@ -46,7 +56,7 @@ impl AppPaths {
         let created = !root.join("config.json").exists();
         let _ = std::fs::create_dir_all(&root);
         let mut imported = false;
-        if created && override_dir.is_none() {
+        if created && override_dir.is_none() && Self::portable_dir().is_none() {
             let legacy = base_dir().join("PadNook");
             if legacy.join("config.json").exists() {
                 imported = import_legacy(&legacy, &root, from_classic);
@@ -61,6 +71,11 @@ impl AppPaths {
 
 fn base_dir() -> PathBuf {
     dirs::config_dir().unwrap_or_else(|| std::env::temp_dir())
+}
+
+fn data_beside(exe: &Path) -> Option<PathBuf> {
+    let dir = exe.with_file_name("data");
+    dir.is_dir().then_some(dir)
 }
 
 /// Copies the classic PadNook data (config, devices, toggles, counters, images, plugins).
@@ -116,6 +131,20 @@ mod tests {
         assert!(import_legacy(&from, &to, keep_port));
         let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(to.join("config.json")).unwrap()).unwrap();
         (base, v["settings"]["port"].as_i64().unwrap())
+    }
+
+    #[test]
+    fn portable_needs_a_data_folder() {
+        let base = std::env::temp_dir().join(format!("padnook-portable-{}", std::process::id()));
+        let exe = base.join("PadNook.exe");
+        std::fs::create_dir_all(&base).unwrap();
+        assert_eq!(data_beside(&exe), None);
+        std::fs::write(base.join("data"), "").unwrap(); // a file is not enough
+        assert_eq!(data_beside(&exe), None);
+        std::fs::remove_file(base.join("data")).unwrap();
+        std::fs::create_dir(base.join("data")).unwrap();
+        assert_eq!(data_beside(&exe), Some(base.join("data")));
+        let _ = std::fs::remove_dir_all(base);
     }
 
     #[test]

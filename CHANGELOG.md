@@ -1,5 +1,15 @@
 # Novità
 
+## Prossima versione
+
+- Windows: versione portatile, `PadNook-Portable.zip`. Se accanto a `PadNook.exe` c'è una cartella `data`,
+  tasti, impostazioni, immagini e plugin restano lì e PadNook non chiede di essere installato
+
+English:
+
+- Windows: portable version, `PadNook-Portable.zip`. With a `data` folder next to `PadNook.exe`, keys,
+  settings, images and plugins stay there and PadNook does not ask to be installed
+
 ## 2.2.0
 
 - Workspace: un tasto apre insieme più programmi, siti, file e cartelle; l'elenco si può catturare da ciò

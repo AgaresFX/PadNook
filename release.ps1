@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Publishes a new PadNook (Rust) version on GitHub: sets the version, builds the Windows exe, writes
-  SHA256SUMS and creates the release with PadNook-Setup.exe (the download for new users), and PadNook.exe, WebView2Loader.dll and SHA256SUMS for the updater
+  SHA256SUMS and creates the release with PadNook-Setup.exe (the download for new users), PadNook-Portable.zip, and PadNook.exe, WebView2Loader.dll and SHA256SUMS for the updater
   (PadNook.exe.sha256 is for the updater of the C# version).
   Installed copies then offer the update. Pushing the tag also starts the macOS/Linux workflow, which
   attaches PadNook-rs-mac.dmg and the .deb and .rpm packages (x86_64 and ARM) to the same release.
@@ -48,7 +48,8 @@ git -C $root add Cargo.toml Cargo.lock
 git -C $root commit -m "Versione $Version" | Out-Null
 git -C $root push
 $setup = Join-Path $dist 'PadNook-Setup.exe'
-$ghArgs = @('release', 'create', "v$Version", $setup, $files[0], $files[1], $sumsFile, $classicSum, '--repo', $Repo, '--title', "PadNook $Version", '--target', 'main')
+$portable = Join-Path $dist 'PadNook-Portable.zip'
+$ghArgs = @('release', 'create', "v$Version", $setup, $portable, $files[0], $files[1], $sumsFile, $classicSum, '--repo', $Repo, '--title', "PadNook $Version", '--target', 'main')
 if ($NotesFile) { $ghArgs += @('--notes-file', $NotesFile) } elseif ($Notes) { $ghArgs += @('--notes', $Notes) } else { $ghArgs += '--generate-notes' }
 & gh @ghArgs
 if ($LASTEXITCODE) { throw "Creazione della release non riuscita" }
