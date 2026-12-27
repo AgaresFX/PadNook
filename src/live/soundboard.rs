@@ -234,6 +234,12 @@ fn device_name(d: &cpal::Device) -> String {
     d.description().map(|x| x.name().to_string()).unwrap_or_default()
 }
 
+/// False for the errors that are only a glitch: the stream goes on by itself, and closing it would
+/// silence it until the next check.
+fn stops_stream(e: &cpal::Error) -> bool {
+    !matches!(e.kind(), cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied)
+}
+
 fn open_bus(device: &cpal::Device) -> AResult<Bus> {
     let cfg = device.default_output_config().map_err(|e| e.to_string())?;
     let channels = cfg.channels() as usize;
@@ -245,7 +251,7 @@ fn open_bus(device: &cpal::Device) -> AResult<Bus> {
     let err = {
         let alive = alive.clone();
         move |e: cpal::Error| {
-            if alive.swap(false, Ordering::SeqCst) {
+            if stops_stream(&e) && alive.swap(false, Ordering::SeqCst) {
                 log_error!("Soundpad output stopped ({name}): {e}");
             }
         }
@@ -298,7 +304,7 @@ fn open_mic(device: &cpal::Device, bus: &Bus) -> AResult<Mic> {
         let alive = alive.clone();
         let name = name.clone();
         move |e: cpal::Error| {
-            if alive.swap(false, Ordering::SeqCst) {
+            if stops_stream(&e) && alive.swap(false, Ordering::SeqCst) {
                 log_error!("Soundpad microphone stopped ({name}): {e}");
             }
         }
@@ -802,6 +808,14 @@ pub mod cable {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn glitches_do_not_close_the_stream() {
+        assert!(!stops_stream(&cpal::ErrorKind::Xrun.into()));
+        assert!(!stops_stream(&cpal::ErrorKind::RealtimeDenied.into()));
+        assert!(stops_stream(&cpal::ErrorKind::DeviceNotAvailable.into()));
+        assert!(stops_stream(&cpal::ErrorKind::StreamInvalidated.into()));
+    }
 
     #[test]
     fn converts_channels_and_rate() {
