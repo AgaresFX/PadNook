@@ -152,12 +152,15 @@ export function ActionEditor({
   onChange,
   nested = false,
   serverOnly = false,
+  tap = false,
 }: {
   value: Action | null;
   onChange: (a: Action | null) => void;
   nested?: boolean;
   /** Run by the PC on its own (event rules): macros allowed, navigation (device-only) excluded. */
   serverOnly?: boolean;
+  /** Runs when a key is touched: a hotkey may last as long as the touch. */
+  tap?: boolean;
 }) {
   const os = useHostOs();
   const mac = os === 'mac';
@@ -256,7 +259,7 @@ export function ActionEditor({
         </>
       )}
 
-      {value?.type === 'macro' && <MacroEditor value={value} onChange={onChange} />}
+      {value?.type === 'macro' && <MacroEditor value={value} onChange={onChange} canRepeat={!nested && !serverOnly} />}
       {value?.type === 'workspace' && <WorkspaceEditor value={value} onChange={onChange} />}
       {value?.type === 'variable' && <VariableActionEditor value={value} onChange={onChange} />}
       {value?.type === 'if' && <IfActionEditor value={value} onChange={onChange} nested={nested} serverOnly={serverOnly} />}
@@ -264,6 +267,20 @@ export function ActionEditor({
       {value?.type === 'discord' && <DiscordActionEditor value={value} onChange={onChange} />}
 
       {value?.type === 'hotkey' && <HotkeyField keys={value.keys} onChange={(keys) => onChange({ ...value, keys })} />}
+      {value?.type === 'hotkey' && tap && !unix && (
+        <>
+          <Toggle
+            label={tr('Resta premuto finché tieni il dito')}
+            checked={!!value.hold}
+            onChange={(hold) => onChange({ ...value, hold: hold || undefined })}
+          />
+          {value.hold && (
+            <p className="muted small hint">
+              {tr('Utile per il push-to-talk e i giochi. Le azioni «Tieni premuto» e «Doppio tocco» di questo tasto non partono.')}
+            </p>
+          )}
+        </>
+      )}
 
       {value?.type === 'launch' && (
         <>

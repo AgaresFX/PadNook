@@ -19,6 +19,8 @@ export interface DeckState {
   rev: number;
   /** keyId -> ON, for toggle keys (shared by all devices). */
   toggles: Record<string, boolean>;
+  /** Keys whose repeating macro is running on the PC. */
+  running: string[];
   /** Live source values (dynamic keys); `at` = local receive time, for timers. */
   live: Record<string, LiveValue & { at?: number }>;
   /** keyId -> flash requested by an event rule (n restarts the animation). */
@@ -73,6 +75,7 @@ export const useDeck = create<DeckState>(() => ({
   profiles: [],
   rev: 0,
   toggles: {},
+  running: [],
   live: {},
   flashes: {},
   fgApp: null,

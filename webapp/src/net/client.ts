@@ -167,6 +167,7 @@ function handleMessage(m: ServerMsg) {
         profiles,
         rev: m.rev,
         toggles: m.toggles ?? {},
+        running: m.running ?? [],
         live: stamp(m.live ?? {}),
         fgApp: m.fg?.exe ?? null,
         plugins: m.plugins?.plugins ?? [],
@@ -187,9 +188,9 @@ function handleMessage(m: ServerMsg) {
         wantEdit = false;
         openEditor();
       }
-      // Re-send an edit made while offline.
-      if (pendingProfile && m.edit) {
-        applyLocalProfile(pendingProfile);
+      // Re-send the edits made while offline.
+      if (pendingProfiles.size && m.edit) {
+        pendingProfiles.forEach(applyLocalProfile);
         scheduleFlush();
       }
       clearHistory();
@@ -259,6 +260,7 @@ function handleMessage(m: ServerMsg) {
 
     case 'profile.deleted': {
       const profiles = st.profiles.filter((x) => x.id !== m.id);
+      pendingProfiles.delete(m.id);
       useDeck.setState({
         rev: m.rev,
         profiles,
@@ -271,6 +273,10 @@ function handleMessage(m: ServerMsg) {
 
     case 'toggle.state':
       useDeck.setState((s) => ({ toggles: { ...s.toggles, [m.keyId]: !!m.on } }));
+      break;
+
+    case 'running':
+      useDeck.setState({ running: m.keys ?? [] });
       break;
 
     case 'profile.saved':
@@ -494,6 +500,32 @@ export function pressKey(key: Key, pageId: string, gesture: 'press' | 'long' | '
   return sent;
 }
 
+/** Keys whose hotkey stays down while the finger is on them. */
+export const isHoldKey = (key: Key): boolean =>
+  (key.kind === 'action' || key.kind === 'dynamic') && key.onPress?.type === 'hotkey' && !!key.onPress.hold && useDeck.getState().hostOs === 'windows';
+
+const HOLD_BEAT = 1000;
+
+/** Presses a hold key: the PC keeps the keys down until the returned function is called. Null if not sent. */
+export function holdKey(key: Key, pageId: string): (() => void) | null {
+  const profileId = useDeck.getState().profileId;
+  if (!socket.send({ t: 'press', profileId, pageId, keyId: key.id, gesture: 'press' })) return null;
+  // The PC releases the keys by itself when these stop arriving.
+  const beat = window.setInterval(() => socket.send({ t: 'hold', keyId: key.id }), HOLD_BEAT);
+  const hidden = () => document.visibilityState === 'hidden' && release();
+  let held = true;
+  const release = () => {
+    if (!held) return;
+    held = false;
+    window.clearInterval(beat);
+    document.removeEventListener('visibilitychange', hidden);
+    socket.send({ t: 'release', keyId: key.id });
+    leaveFolder(key, pageId);
+  };
+  document.addEventListener('visibilitychange', hidden);
+  return release;
+}
+
 /** Slider keys: sets the level (0..100) on the PC. */
 export function sendSlider(key: Key, pageId: string, value: number, channel?: number): boolean {
   const st = useDeck.getState();
@@ -566,7 +598,8 @@ export function updateDevice(deviceId: string, patch: { name?: string; defaultPr
   socket.send({ t: 'edit.device.update', deviceId, ...patch });
 }
 
-let pendingProfile: Profile | null = null;
+/** Changed profiles not sent yet (id -> latest version): more than one after editing while disconnected. */
+const pendingProfiles = new Map<string, Profile>();
 let flushTimer: number | undefined;
 
 function applyLocalProfile(p: Profile) {
@@ -582,9 +615,10 @@ function scheduleFlush() {
 function flushNow() {
   clearTimeout(flushTimer);
   flushTimer = undefined;
-  if (!pendingProfile) return;
-  if (socket.send({ t: 'edit.profile.put', profile: pendingProfile })) pendingProfile = null;
-  else showToast(tr('Non connesso: la modifica verrà inviata alla riconnessione'), 'error');
+  for (const [id, profile] of pendingProfiles) {
+    if (socket.send({ t: 'edit.profile.put', profile })) pendingProfiles.delete(id);
+  }
+  if (pendingProfiles.size) showToast(tr('Non connesso: la modifica verrà inviata alla riconnessione'), 'error');
 }
 
 // ---- Undo / redo (editor) ----------------------------------------------------------------
@@ -608,7 +642,7 @@ export function clearHistory() {
 
 function restore(p: Profile) {
   applyLocalProfile(p);
-  pendingProfile = p;
+  pendingProfiles.set(p.id, p);
   // The selected key may not exist in the restored version.
   const st = useDeck.getState();
   if (st.selectedKeyId && !p.pages.some((pg) => pg.keys.some((k) => k.id === st.selectedKeyId))) useDeck.setState({ selectedKeyId: null });
@@ -646,7 +680,7 @@ export function updateProfile(mutate: (p: Profile) => void) {
   future.length = 0;
   publishHistory();
   applyLocalProfile(next);
-  pendingProfile = next;
+  pendingProfiles.set(next.id, next);
   scheduleFlush();
   saveCache();
 }

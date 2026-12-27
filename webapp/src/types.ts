@@ -104,6 +104,8 @@ export type MediaCommand =
 export interface HotkeyAction {
   type: 'hotkey';
   keys: string[];
+  /** onPress only: the keys stay down while the finger is on the key. */
+  hold?: boolean;
 }
 export interface LaunchAction {
   type: 'launch';
@@ -439,6 +441,8 @@ export interface WorkspaceAction {
 export interface MacroAction {
   type: 'macro';
   steps: MacroStep[];
+  /** Starts over until the key is pressed again. */
+  repeat?: boolean;
 }
 
 export type Action =

@@ -167,7 +167,7 @@ export function SoundKeySections({ k, edit }: { k: Key; edit: (fn: (key: Key) =>
       {mode === 'play' && (
         <Section title={tr('Suono')}>
           <label className="field">
-            <span>{tr('File audio (mp3, wav, ogg, m4a, wma)')}</span>
+            <span>{tr('File audio (mp3, wav, ogg, flac, m4a)')}</span>
             <PathInput
               kind="sound"
               placeholder={isDesktop ? tr('Sfoglia o trascina qui un file') : tr('%USERPROFILE%\\Music\\applauso.mp3')}

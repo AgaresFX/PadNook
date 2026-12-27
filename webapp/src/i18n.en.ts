@@ -128,6 +128,12 @@ export const EN: Record<string, string> = {
   Orizzontale: 'Landscape',
   "Stai modificando la griglia {0}: tocca per passare all'altra": 'You’re editing the {0} grid: tap to switch to the other one',
   'Cambia PIN': 'Change PIN',
+  'Resta premuto finché tieni il dito': 'Stays down while your finger is on it',
+  'Utile per il push-to-talk e i giochi. Le azioni «Tieni premuto» e «Doppio tocco» di questo tasto non partono.':
+    'Useful for push-to-talk and games. The “Hold” and “Double tap” actions of this key don’t run.',
+  'Ripeti finché non premo di nuovo il tasto': 'Repeat until I press the key again',
+  'L’attesa dopo l’ultimo passo è la pausa tra un giro e l’altro. «Prova la macro» fa un giro solo.':
+    'The wait after the last step is the pause between rounds. “Test the macro” runs a single round.',
   'Esci e blocca con il PIN': 'Exit and lock with the PIN',
   Fine: 'Done',
   '‹ Indietro': '‹ Back',
@@ -279,7 +285,7 @@ export const EN: Record<string, string> = {
   '↻ Aggiorna elenco': '↻ Refresh list',
   'Riproduci un file audio': 'Play an audio file',
   'Ferma tutti i suoni': 'Stop all sounds',
-  'File audio sul PC (mp3, wav, wma, m4a)': 'Audio file on the PC (mp3, wav, wma, m4a)',
+  'File audio sul PC (mp3, wav, ogg, flac, m4a)': 'Audio file on the PC (mp3, wav, ogg, flac, m4a)',
   '%USERPROFILE%\\Music\\applauso.mp3': '%USERPROFILE%\\Music\\applause.mp3',
   'Su Windows: Maiusc + clic destro sul file → «Copia come percorso», poi incolla qui.':
     'On Windows: Shift + right-click the file → “Copy as path”, then paste it here.',
@@ -939,7 +945,7 @@ export const EN: Record<string, string> = {
   'Pagina da aprire': 'Page to open',
   'Prima pagina (Home)': 'First page (Home)',
   'Dove porta': 'Where it leads',
-  'File audio (mp3, wav, ogg, m4a, wma)': 'Audio file (mp3, wav, ogg, m4a, wma)',
+  'File audio (mp3, wav, ogg, flac, m4a)': 'Audio file (mp3, wav, ogg, flac, m4a)',
   'Sfoglia o trascina qui un file': 'Browse or drop a file here',
   'Volume del suono': 'Sound volume',
   'Se lo premi mentre sta suonando': 'If you press it while it’s playing',

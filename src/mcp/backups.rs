@@ -33,6 +33,10 @@ impl Backups {
         Self { dir: root.join("backups").join("mcp"), gate: Mutex::new(()) }
     }
 
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
     /// Saves the profile as it is now (None = it does not exist yet: undo deletes it).
     /// Returns the file, so the caller can drop it when the change itself fails.
     pub fn save(&self, profile_id: &str, profile: Option<&Value>, tool: &str, summary: &str) -> std::io::Result<PathBuf> {

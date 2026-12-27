@@ -3,6 +3,7 @@
 
 use crate::app::App;
 use crate::live::http::error_detail;
+use crate::loops::{KeyRef, Stop};
 use crate::platform::{self, audio, input};
 use crate::util::{AResult, JsonExt, expand_env};
 use crate::{log_error, tr};
@@ -14,19 +15,26 @@ use std::time::Duration;
 
 const MAX_MACRO_DEPTH: u32 = 4;
 const MAX_IF_DEPTH: u32 = 6;
+/// Shortest round of a macro that repeats: one without pauses must not flood the PC.
+const MIN_ROUND: Duration = Duration::from_millis(50);
 
 #[derive(Clone)]
 pub struct Ctx {
     pub device_id: String,
     pub depth: u32,
+    /// The key that runs the action. None: started by the PC, or a step of a macro.
+    pub key: Option<Arc<KeyRef>>,
 }
 
 impl Ctx {
     pub fn new(device_id: &str) -> Self {
-        Self { device_id: device_id.to_string(), depth: 0 }
+        Self { device_id: device_id.to_string(), depth: 0, key: None }
+    }
+    pub fn for_key(&self, key: KeyRef) -> Self {
+        Self { key: Some(Arc::new(key)), ..self.clone() }
     }
     fn deeper(&self) -> Self {
-        Self { device_id: self.device_id.clone(), depth: self.depth + 1 }
+        Self { depth: self.depth + 1, ..self.clone() }
     }
 }
 
@@ -95,19 +103,30 @@ async fn run(app: &Arc<App>, kind: &str, a: &Value, ctx: &Ctx) -> AResult<()> {
             if steps.is_empty() {
                 return Err(tr!("La macro non ha passi"));
             }
-            let inner = ctx.deeper();
-            for (i, step) in steps.iter().enumerate() {
-                if let Some(act) = step.get("action").filter(|x| x.is_object()) {
-                    if let Some(e) = execute(app, act, &inner).await {
-                        return Err(tr!("Passo {0}: {1}", i + 1, e));
-                    }
+            // Without a key nobody could stop it: automations, event rules and tests run it once.
+            let key = ctx.key.as_ref().filter(|_| a.bool_("repeat") == Some(true));
+            let inner = Ctx { key: None, ..ctx.deeper() };
+            let mut held = Vec::new();
+            let Some(key) = key else {
+                let r = macro_round(app, &steps, &inner, None, &mut held).await;
+                if r.is_err() {
+                    release_buttons(held).await;
                 }
-                let delay = step.int("delayMs").unwrap_or(0).clamp(0, 60_000);
-                if delay > 0 {
-                    tokio::time::sleep(Duration::from_millis(delay as u64)).await;
+                return r;
+            };
+            let (id, mut stop) = app.loops.start(key);
+            let r = loop {
+                let round = tokio::time::Instant::now();
+                if let Err(e) = macro_round(app, &steps, &inner, Some(&mut stop), &mut held).await {
+                    break Err(e);
                 }
-            }
-            Ok(())
+                if stop.sleep(MIN_ROUND.saturating_sub(round.elapsed())).await {
+                    break Ok(());
+                }
+            };
+            app.loops.end(id);
+            release_buttons(held).await;
+            r
         }
         "mouse" => mouse(a).await,
         "system" => system(a).await,
@@ -170,6 +189,45 @@ async fn run(app: &Arc<App>, kind: &str, a: &Value, ctx: &Ctx) -> AResult<()> {
         "lightroom" => app.lightroom.run_action(a),
         "plugin" => app.plugins.run_action(a.s("plugin").unwrap_or(""), a.s("action").unwrap_or(""), a.obj("fields")).await,
         _ => Err(tr!("Azione non supportata: {0}", kind)),
+    }
+}
+
+/// Runs the steps of a macro once, or up to the step where it is stopped. `held` follows the mouse
+/// buttons pressed and not released by the steps.
+async fn macro_round(app: &Arc<App>, steps: &[&Value], ctx: &Ctx, mut stop: Option<&mut Stop>, held: &mut Vec<String>) -> AResult<()> {
+    for (i, step) in steps.iter().enumerate() {
+        if stop.as_ref().is_some_and(|s| s.stopped()) {
+            return Ok(());
+        }
+        if let Some(act) = step.get("action").filter(|x| x.is_object()) {
+            if let Some(e) = execute(app, act, ctx).await {
+                return Err(tr!("Passo {0}: {1}", i + 1, e));
+            }
+            if act.s("type") == Some("mouse") {
+                let button = act.s("button").unwrap_or("left");
+                match act.s("op") {
+                    Some("down") => held.push(button.to_string()),
+                    Some("up") => held.retain(|b| b != button),
+                    _ => {}
+                }
+            }
+        }
+        let delay = Duration::from_millis(step.int("delayMs").unwrap_or(0).clamp(0, 60_000) as u64);
+        match &mut stop {
+            Some(s) => {
+                s.sleep(delay).await;
+            }
+            None if !delay.is_zero() => tokio::time::sleep(delay).await,
+            None => {}
+        }
+    }
+    Ok(())
+}
+
+/// A macro interrupted halfway must not leave mouse buttons down.
+async fn release_buttons(held: Vec<String>) {
+    for b in held {
+        let _ = blocking(move || input::mouse_button(&b, false)).await;
     }
 }
 

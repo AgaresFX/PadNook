@@ -2,6 +2,7 @@
 
 use parking_lot::Mutex;
 use serde_json::{Map, Value};
+use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::mpsc;
@@ -135,7 +136,12 @@ pub fn write_atomic(path: &Path, content: &str) -> std::io::Result<()> {
         "{}.tmp",
         path.extension().and_then(|e| e.to_str()).unwrap_or("")
     ));
-    std::fs::write(&tmp, content.as_bytes())?;
+    {
+        // On disk before the rename: a power cut must not leave a file full of zeros in its place.
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(content.as_bytes())?;
+        f.sync_all()?;
+    }
     if path.exists() {
         let bak = path.with_extension(format!(
             "{}.bak",

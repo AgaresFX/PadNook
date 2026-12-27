@@ -4,8 +4,11 @@
 mod actions;
 mod app;
 mod core;
+#[cfg(any(windows, test))]
+mod holds;
 mod install;
 mod live;
+mod loops;
 mod mcp;
 mod platform;
 mod plugins;
@@ -85,6 +88,7 @@ fn main() {
     let app = app::App::build(paths);
     let first_run = app.config.is_first_run;
     let installed = cfg!(windows) && install::is_installed_copy();
+    let portable = core::paths::AppPaths::portable_dir().is_some();
     #[cfg(windows)]
     if installed {
         install::cleanup_after_update();
@@ -107,8 +111,9 @@ fn main() {
     let start_error = rt.block_on(async {
         app.start();
         core::updater::init_runtime();
-        // Updates: the installed copy on Windows, every copy on macOS and Linux (they only show the page).
-        if !dev && (installed || !cfg!(windows)) {
+        // Updates: the installed copy on Windows; the portable one and every copy on macOS and Linux only
+        // tell about them and open the release page.
+        if !dev && (installed || portable || !cfg!(windows)) {
             app.updater.start();
         }
         match web::server::bind(app.port()).await {

@@ -17,6 +17,9 @@ use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWi
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
+/// Pairing code in the link that opens the editor in the browser.
+const BROWSER_CODE_TTL: std::time::Duration = std::time::Duration::from_secs(600);
+
 pub enum UiEvent {
     Tray(TrayIconEvent),
     Menu(MenuEvent),
@@ -480,7 +483,9 @@ impl Ui {
                     ))
                     .set_level(rfd::MessageLevel::Info)
                     .show();
-                open_url(&format!("http://localhost:{port}/"));
+                // A browser that was never paired pairs itself with this code; one that is keeps its access.
+                let (code, _) = self.app.pairing.create_code(BROWSER_CODE_TTL);
+                open_url(&format!("http://localhost:{port}/#edit=1&pair={code}&name={}", urlencoding::encode(&tr!("Editor nel browser"))));
             }
         }
     }

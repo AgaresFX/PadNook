@@ -189,7 +189,7 @@ pub fn browse(parent: &Window, kind: &str, current: &str) -> Option<String> {
         "program" if cfg!(windows) => d = d.add_filter(tr!("Programmi e collegamenti"), &["exe", "lnk", "bat", "cmd", "ps1", "url"]),
         "program" if cfg!(target_os = "macos") => d = d.add_filter(tr!("App e script"), &["app", "command", "sh", "py", "scpt"]),
         "program" => d = d.add_filter(tr!("App e script"), &["desktop", "sh", "py", "AppImage"]),
-        "sound" => d = d.add_filter("Audio", &["wav", "mp3", "ogg", "flac", "m4a", "wma"]),
+        "sound" => d = d.add_filter("Audio", &["wav", "mp3", "ogg", "flac", "m4a"]),
         "plugin" => d = d.add_filter(tr!("Plugin di PadNook"), &["pdk"]),
         _ => {}
     }

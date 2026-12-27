@@ -6,6 +6,7 @@ use crate::app::App;
 use crate::core::security::{DeviceRecord, SecurityStore};
 use crate::core::secrets::SecretStore;
 use crate::live::state::{timer_title, variable_value};
+use crate::loops::KeyRef;
 use crate::platform;
 use crate::util::{Event, JObj, JsonExt, fixed_eq, random_bytes};
 use crate::{log_error, log_info, tr};
@@ -43,6 +44,8 @@ pub struct Session {
     remote: IpAddr,
     tx: mpsc::UnboundedSender<Message>,
     st: Mutex<SessionState>,
+    /// Keys the finger is on (hotkeys with "hold"): dropping the sender releases them.
+    holds: Mutex<HashMap<String, mpsc::UnboundedSender<()>>>,
 }
 
 impl Session {
@@ -74,6 +77,21 @@ pub struct Hub {
 
 /// An error answered to the device: (code, message).
 type HubResult = Result<(), (String, String)>;
+
+/// Presses the keys of a hotkey with "hold": they stay down until the finger leaves the key or the device
+/// goes away.
+#[cfg(windows)]
+fn hold(s: &Arc<Session>, key_id: String, action: &Value, rid: Option<&str>) {
+    let keys: Vec<String> = action.arr("keys").into_iter().flatten().filter_map(Value::as_str).filter(|k| !k.trim().is_empty()).map(str::to_string).collect();
+    let (tx, rx) = mpsc::unbounded_channel();
+    s.holds.lock().insert(key_id.clone(), tx);
+    let (s, rid) = (s.clone(), rid.map(str::to_string));
+    tokio::spawn(async move {
+        if let Err(error) = crate::holds::run(move |part| platform::input::hold(&keys, part), rx).await {
+            s.send(json!({ "t": "press.result", "rid": rid, "keyId": key_id, "ok": false, "error": error }));
+        }
+    });
+}
 
 fn invalid(msg: impl Into<String>) -> (String, String) {
     ("invalid".into(), msg.into())
@@ -128,6 +146,14 @@ impl Hub {
                 }
             }
         });
+        app.loops.changed.subscribe({
+            let me = me.clone();
+            move |keys| {
+                if let Some(h) = me.upgrade() {
+                    h.broadcast_raw(json!({ "t": "running", "keys": keys }).to_string(), None);
+                }
+            }
+        });
         app.security.devices_changed.subscribe({
             let me = me.clone();
             move |_| {
@@ -168,7 +194,7 @@ impl Hub {
     pub async fn handle(self: Arc<Self>, socket: WebSocket, remote: IpAddr) {
         let (mut sink, mut stream) = socket.split();
         let (tx, mut rx) = mpsc::unbounded_channel::<Message>();
-        let session = Arc::new(Session { id: self.next_id.fetch_add(1, Ordering::Relaxed), remote, tx, st: Mutex::new(SessionState::default()) });
+        let session = Arc::new(Session { id: self.next_id.fetch_add(1, Ordering::Relaxed), remote, tx, st: Mutex::new(SessionState::default()), holds: Mutex::default() });
         self.sessions.lock().insert(session.id, session.clone());
         let writer = tokio::spawn(async move {
             while let Some(m) = rx.recv().await {
@@ -191,6 +217,7 @@ impl Hub {
             }
         }
         self.sessions.lock().remove(&session.id);
+        session.holds.lock().clear();
         writer.abort();
         if session.device_id().is_some() {
             self.notify_connections();
@@ -227,6 +254,17 @@ impl Hub {
         };
         match t {
             "press" => return self.press(app, s, msg, rid),
+            // Sent every second while a key with "hold" is touched, then once when the finger leaves it.
+            "hold" => {
+                if let Some(h) = s.holds.lock().get(msg.s("keyId").unwrap_or("")) {
+                    let _ = h.send(());
+                }
+                return Ok(());
+            }
+            "release" => {
+                s.holds.lock().remove(msg.s("keyId").unwrap_or(""));
+                return Ok(());
+            }
             "slider" => return self.slider(app, s, msg, rid, false),
             "slider.tap" => return self.slider(app, s, msg, rid, true),
             "pair.code.request" => {
@@ -711,6 +749,7 @@ impl Hub {
             "rev": rev,
             "profiles": profiles,
             "toggles": app.toggles.snapshot(),
+            "running": app.loops.keys(),
             "edit": s.edit(),
             "hasPin": app.security.has_pin(),
             "serverVersion": env!("CARGO_PKG_VERSION"),
@@ -837,12 +876,22 @@ impl Hub {
         let Some(key) = app.config.find_key(profile_id, msg.s("pageId").unwrap_or(""), &key_id) else {
             return Err(("notFound".into(), tr!("Tasto non trovato (configurazione cambiata?)")));
         };
-        let device_id = s.device_id().unwrap_or_default();
-        let ctx = Ctx::new(&device_id);
+        // The gesture that started a macro that repeats also stops it.
+        let stopped = app.loops.stop(&key_id, gesture);
+        let is_toggle = key.s("kind") == Some("toggle");
+        if stopped && (gesture != "press" || !is_toggle) {
+            return Ok(());
+        }
+        let ctx = Ctx::new(&s.device_id().unwrap_or_default()).for_key(KeyRef {
+            profile_id: profile_id.to_string(),
+            key_id: key_id.clone(),
+            gesture: gesture.to_string(),
+            key: key.clone(),
+        });
         let action = match gesture {
             "long" => key.get("onLongPress").cloned(),
             "double" => key.get("onDoubleTap").cloned(),
-            _ if key.s("kind") == Some("toggle") => {
+            _ if is_toggle => {
                 // Toggle: flip the shared state, then run the action for the new state.
                 let toggle = key.get("toggle");
                 let group = toggle.and_then(|t| t.s("group")).map(str::trim).unwrap_or("");
@@ -856,6 +905,8 @@ impl Hub {
                 self.broadcast_toggle(app, &key_id, on);
                 let same = toggle.and_then(|t| t.bool_("sameAction")).unwrap_or(true);
                 let a = toggle.and_then(|t| if on || same { t.get("onAction") } else { t.get("offAction") }).cloned();
+                // Same action both ways: turning the toggle off only had to stop its macro.
+                let a = a.filter(|_| on || !(stopped && same));
                 let all = profile_toggles(app, profile_id);
                 self.apply_toggle_links(app, &ctx, &key_id, toggle, on, &all, &mut HashSet::from([key_id.clone()]));
                 a
@@ -863,6 +914,11 @@ impl Hub {
             _ => key.get("onPress").cloned(),
         };
         let Some(action) = action.filter(|a| a.is_object()) else { return Ok(()) };
+        #[cfg(windows)]
+        if gesture == "press" && !is_toggle && crate::holds::is_hold(&action) {
+            hold(s, key_id, &action, rid);
+            return Ok(());
+        }
         // Run off the receive loop so the next press is never delayed by a slow action.
         let (app, s, rid) = (app.clone(), s.clone(), rid.map(str::to_string));
         tokio::spawn(async move {
@@ -875,6 +931,9 @@ impl Hub {
 
     fn broadcast_toggle(&self, app: &Arc<App>, key_id: &str, on: bool) {
         self.broadcast_raw(json!({ "t": "toggle.state", "keyId": key_id, "on": on }).to_string(), None);
+        if !on {
+            app.loops.stop(key_id, "press");
+        }
         app.automations.kick(); // automations watching this toggle react at once
     }
 
@@ -907,11 +966,15 @@ impl Hub {
             }
             visited.insert(id.clone());
             app.toggles.set(&id, target);
+            let was_running = app.loops.stop(&id, "press");
             self.broadcast_toggle(app, &id, target);
             if run_linked && links.contains(&id) {
                 let same = t.and_then(|t| t.bool_("sameAction")).unwrap_or(true);
-                if let Some(a) = t.and_then(|t| if target || same { t.get("onAction") } else { t.get("offAction") }).filter(|a| a.is_object()).cloned() {
-                    let (app2, ctx2) = (app.clone(), ctx.clone());
+                // Same action both ways: turning it off only had to stop its macro.
+                let action = t.and_then(|t| if target || same { t.get("onAction") } else { t.get("offAction") }).filter(|a| a.is_object() && (target || !(was_running && same)));
+                if let Some(a) = action.cloned() {
+                    let profile_id = ctx.key.as_ref().map(|r| r.profile_id.clone()).unwrap_or_default();
+                    let (app2, ctx2) = (app.clone(), ctx.for_key(KeyRef { profile_id, key_id: id.clone(), gesture: "press".into(), key: k.clone() }));
                     tokio::spawn(async move {
                         execute(&app2, &a, &ctx2).await;
                     });

@@ -654,5 +654,12 @@
  "Non servono permessi di amministratore": "No administrator rights needed",
  "non disponibile": "not available",
  "unità non trovata": "drive not found",
- "apri HWiNFO": "open HWiNFO"
+ "apri HWiNFO": "open HWiNFO",
+ "Aggiorna alla versione {0}…": "Update to version {0}…",
+ "Cerca aggiornamenti": "Check for updates",
+ "Chiedere di nuovo di installare quando avvii questa copia?": "Ask about installing again when you start this copy?",
+ "Eliminare anche tasti, impostazioni, immagini e plugin?": "Also delete keys, settings, images and plugins?",
+ "Impossibile controllare gli aggiornamenti: {0}": "Can’t check for updates: {0}",
+ "PadNook è stato aggiornato alla versione {0}.": "PadNook was updated to version {0}.",
+ "Editor nel browser": "Editor in the browser"
 }
